@@ -11,8 +11,8 @@ import com.phonewheel.sensor.SteeringProcessor
  * 1. [CalibrationManager.applyCorrection] — corrige offset/escala dos eixos;
  * 2. [SteeringProcessor.processGyroscopeData] — integra a velocidade angular
  *    em um ângulo acumulado (graus), com sensibilidade e limite de curso;
- * 3. [DeadzoneManager.apply] — aplica zona morta ao ângulo;
- * 4. Normalização: ângulo / curso máximo → [-1.0, +1.0];
+ * 3. [DeadzoneManager.apply] — subtrai a zona morta do ângulo (continuamente);
+ * 4. Normalização: ângulo / curso máximo utilizável → [-1.0, +1.0];
  * 5. [SmoothingManager.apply] — suaviza o valor normalizado;
  * 6. Clamp final em [-1.0, +1.0].
  *
@@ -28,7 +28,7 @@ class SteeringPipeline(
     private val sensitivityManager: SensitivityManager = SensitivityManager()
 ) {
 
-    // Curso máximo do SteeringProcessor (padrão: 450°), usado na normalização.
+    // Curso máximo do SteeringProcessor (padrão: 60°), usado na normalização.
     private val normalizeRange: Float = steeringProcessor.getAngleRange().second
 
     init {
@@ -51,7 +51,11 @@ class SteeringPipeline(
     fun getNormalizedValue(): Float {
         val angle = steeringProcessor.getCurrentAngle()
         val afterDeadzone = deadzoneManager.apply(angle)
-        val normalized = afterDeadzone / normalizeRange
+        // A deadzone desloca a curva para a direita; tirando os mesmos graus do
+        // denominador, o lock completo continua correspondendo a ±1.0.
+        val usableRange = normalizeRange - deadzoneManager.deadzoneAngle
+        if (usableRange <= 0f) return 0f
+        val normalized = afterDeadzone / usableRange
         val smoothed = smoothingManager.apply(normalized)
         return clamp(smoothed, -1f, 1f)
     }

@@ -15,6 +15,9 @@ public class AppConfig
     /// <summary>Backend de controle virtual selecionado.</summary>
     public VirtualControllerType ControllerType { get; set; } = VirtualControllerType.VJoy;
 
+    /// <summary>Exibe diagnósticos e o log técnico na tela principal.</summary>
+    public bool DebugMode { get; set; }
+
     /// <summary>
     /// Carrega a configuração do arquivo config.json (na pasta do executável).
     /// Se o arquivo não existir ou for inválido, retorna a configuração padrão.
@@ -36,7 +39,7 @@ public class AppConfig
         }
         catch
         {
-            // Ignorar erros de leitura; usar padrão
+            // Arquivo inválido: usar configuração padrão
         }
 
         return new AppConfig();
@@ -55,7 +58,7 @@ public class AppConfig
         }
         catch
         {
-            // Ignorar erros de escrita
+            // Falha ao salvar não deve derrubar a interface
         }
     }
 

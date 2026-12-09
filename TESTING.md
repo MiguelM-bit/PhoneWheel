@@ -112,32 +112,27 @@ $socket.Send($bytes, $bytes.Length, "127.0.0.1", 5005)
 
 ---
 
-## 🎮 Testador de Controle (controllertest.io)
+## 🎮 Verificação do controle virtual
 
-A UI WPF inclui uma aba **"Teste de controle"** com o [controllertest.io](https://controllertest.io) embutido (via WebView2). Ela lê o controle virtual (vJoy ou Xbox 360/ViGEmBus) diretamente do navegador e mostra em tempo real quais botões/eixos estão ativos — ideal para validar a integração sem abrir um jogo.
-
-### Como usar
+O teste embutido com controllertest.io foi removido do aplicativo, pois o site passou a redirecionar para um endereço externo. Para validar o controle virtual:
 
 1. Iniciar o servidor (UI) e pressionar **Iniciar**.
 2. Conectar o Android (ou usar `test-button.ps1` para simular).
-3. Abrir a aba **"Teste de controle"**.
-4. Pressionar os botões touch no Android e observar o mapeamento no testador.
-
-> **Requisito**: o **WebView2 Runtime** deve estar instalado (vem com o Windows 11 ou via [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)). Se faltar, a UI mostra um aviso ao abrir a aba.
+3. Abrir **Configurações → Painel de controles do Windows** (abre `joy.cpl`) e selecionar o controle virtual para ver os eixos e botões.
 
 ### Cenários de teste de botões
 
 | Cenário | Como testar | Esperado |
 |---------|-------------|----------|
-| Pressionar | Tocar e segurar um botão no Android | Botão acende no testador |
-| Soltar | Soltar o botão | Botão apaga no testador |
+| Pressionar | Tocar e segurar um botão no Android | Botão aparece pressionado no `joy.cpl` |
+| Soltar | Soltar o botão | Botão volta ao estado solto no `joy.cpl` |
 | Vários botões | Segurar A + B + X + Y simultaneamente | Todos acendem ao mesmo tempo |
 | Conectar/desconectar | Parar e reiniciar o servidor com o Android conectado | Botões liberados; reconectar funciona |
 | Perder conexão | Desligar o Wi-Fi do celular (ou pausar >500ms) | Watchdog libera todos os botões pressionados |
 | Reconectar | Religar o Wi-Fi / reconectar | Botões voltam a funcionar |
 | Steering + botões | Inclinar o celular enquanto segura um botão | Eixo se move **e** o botão permanece aceso |
 
-> **Nota**: o testador também valida o **eixo do volante** (vJoy: eixo Z; Xbox 360: eixo LX) — incline o celular e confira a barra do eixo no controllertest.io.
+> **Nota**: o `joy.cpl` também mostra o **eixo do volante** (vJoy: eixo Z; Xbox 360: eixo LX) — incline o celular e confira a barra do eixo.
 
 ---
 
@@ -201,6 +196,14 @@ $ack = $socket.Receive([ref](New-Object System.Net.IPEndPoint([Net.IPAddress]::A
 → Controlador virtual (vJoy eixo Z ou Xbox 360 eixo LX)
 ```
 
+> **Faixa de fios × curso físico**: o campo `angle` do pacote `steering` continua
+> tendo faixa **±450°** (é o que o servidor normaliza). O **curso físico** do
+> volante no Android, porém, é **±60°** (`STEERING_ANGLE_RANGE_DEG`) — com a
+> sensibilidade padrão de 2.0x o lock completo acontece com ~30° de rotação do
+> aparelho. O valor normalizado é o mesmo nos dois lados; o pacote `steering`
+> enviado pela Connection Screen apenas espelha o eixo `left_x`, para que os
+> dois caminhos não se sobrescrevam no controle virtual.
+
 ---
 
 ## 🎮 Teste em Jogo Real (controle virtual)
@@ -221,7 +224,7 @@ Com os drivers instalados (ver [README.md](README.md#-drivers-de-controle-virtua
 O backend padrão é o **vJoy**. Para o gamepad completo (botões + D-pad + analógicos) funcionar, o dispositivo vJoy precisa ser configurado no **Configure vJoy** (iniciado pelo atalho "Configure vJoy" do menu Iniciar):
 
 1. Selecione o **Device 1**.
-2. Em **Buttons**, defina o número de botões para **pelo menos 14** (o padrão é 4).
+2. Em **Buttons**, defina o número de botões para **pelo menos 12** (o padrão é 4).
 3. Em **Axes**, habilite **X**, **Y**, **Rx** e **Ry** (além do **Z** usado pelo volante).
 4. Clique em **Apply**.
 
@@ -253,7 +256,8 @@ O servidor valida essa configuração ao conectar e mostra **avisos** no log se 
 |---------|----------------|---------|
 | Jogo não reconhece o controle | Driver não instalado / backend errado | Instalar vJoy ou ViGEmBus; verificar `joy.cpl` |
 | Botões deslocados no testador (B acende como botão 1, etc.) | Bug de indexação vJoy (corrigido) | Recompilar/atualizar o servidor |
-| D-pad não responde (vJoy) | Dispositivo com menos de 14 botões | Configurar 14+ botões no Configure vJoy |
+| LT/RT não respondem (vJoy) | Dispositivo com menos de 12 botões | Configurar 12+ botões no Configure vJoy |
+| D-pad não responde (vJoy) | POV hat desabilitado | Habilitar 1 Continuous POV no Configure vJoy |
 | Analógicos não respondem (vJoy) | Eixos Rx/Ry não habilitados | Habilitar X, Y, Rx, Ry no Configure vJoy |
 | Eixo não se move no jogo | Eixo errado mapeado | Mapear eixo Z (vJoy) ou LX (Xbox 360) |
 | Volante instável/treme | Suavização baixa ou sensibilidade alta | Aumentar suavização, reduzir sensibilidade |
@@ -287,18 +291,20 @@ O servidor Windows processa eventos de botão (`type: "button"`) e os encaminha 
 | RS | 7 | Botão 8 | RS |
 | Back | 8 | Botão 9 | Back |
 | Start | 9 | Botão 10 | Start |
-| DPad Up | 10 | Botão 11 | DPad Up |
-| DPad Down | 11 | Botão 12 | DPad Down |
-| DPad Left | 12 | Botão 13 | DPad Left |
-| DPad Right | 13 | Botão 14 | DPad Right |
+| DPad Up | 10 | POV Up | DPad Up |
+| DPad Down | 11 | POV Down | DPad Down |
+| DPad Left | 12 | POV Left | DPad Left |
+| DPad Right | 13 | POV Right | DPad Right |
+| LT | 14 | Botão 11 | Left Trigger (0 / 255) |
+| RT | 15 | Botão 12 | Right Trigger (0 / 255) |
 
-> **Importante (vJoy)**: o SDK vJoy é **1-based** — o ID do protocolo (0-based) é convertido para `ID + 1` no servidor. O dispositivo vJoy precisa ter **pelo menos 14 botões** habilitados no **Configure vJoy** (o padrão é 4). Sem isso, os botões 5+ (RB, LS, RS, Back, Start e todo o D-pad) não respondem.
+> **Importante (vJoy)**: o SDK vJoy é **1-based**, mas o mapeamento **não** é `ID + 1` para todos os IDs. O D-pad (10-13) vai para o **POV hat** (a Gamepad API lê o D-pad de lá) e LT/RT (14-15) vão para os botões **11 e 12** — os slots 11-14 ficam livres justamente porque o D-pad não usa botões. Por isso o protocolo inteiro (0-15) cabe em um dispositivo com **pelo menos 12 botões** habilitados no **Configure vJoy** (o padrão é 4). Sem isso, os botões 5+ (RB, LS, RS, Back, Start) e LT/RT não respondem.
 
 > **Nota**: pressionar um botão já pressionado (ou liberar um já liberado) não gera pacote duplicado. Ao desconectar, todos os botões são liberados automaticamente — no Android via `releaseAll` e no servidor via watchdog (libera todos os botões pressionados no controle virtual).
 
 ### Como testar (script PowerShell)
 
-O script `test-button.ps1` simula o Android: faz o handshake (`connect` → `connect_ack`) e envia uma sequência de press/release para os botões 0..13.
+O script `test-button.ps1` simula o Android: faz o handshake (`connect` → `connect_ack`) e envia uma sequência de press/release para os botões 0..15 (incluindo **LT = 14** e **RT = 15**).
 
 ```powershell
 # 1. Iniciar o servidor em um terminal
@@ -440,7 +446,6 @@ Conexão restaurada
 | Controle virtual (vJoy/ViGEmBus) | — | ✅ Implementado (teste em jogo pendente) |
 | Botões (pacote `button`) | — | ✅ Implementado (Android + Windows) |
 | Eixos analógicos (pacote `axis`) | — | ✅ Implementado (Windows + componentes Android prontos) |
-| Testador de controle (controllertest.io) | — | ✅ Implementado (aba WebView2 na UI) |
 
 ---
 

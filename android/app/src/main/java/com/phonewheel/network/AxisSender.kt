@@ -30,11 +30,27 @@ class AxisSender(
     private val filter = AxisValueFilter()
 
     /**
+     * Último valor enviado ao eixo esquerdo X (normalizado em [-1.0, +1.0]).
+     *
+     * Espelho usado pelo keep-alive de steering (ver ConnectionActivity):
+     * o servidor trata "steering" e "left_x" como o mesmo eixo no backend
+     * Xbox 360 (LeftThumbX) e como eixos distintos no vJoy (Z e X). Enviar um
+     * ângulo congelado nesse keep-alive sobrescreveria o valor do volante/analog.
+     * O espelho garante que os dois caminhos carreguem sempre o mesmo número.
+     */
+    @Volatile
+    var lastLeftXValue: Float = 0f
+        private set
+
+    /**
      * Envia o valor [value] (normalizado em [-1.0, +1.0]) para o eixo [axis],
      * somente se a mudança for relevante segundo o [AxisValueFilter].
      */
     fun send(axis: StickAxis, value: Float) {
         val clamped = value.coerceIn(-1f, 1f)
+        if (axis == StickAxis.LeftStickX) {
+            lastLeftXValue = clamped
+        }
         if (!filter.shouldSend(axis.protocolName, clamped)) return
         sendPacket(AxisPacket(axis = axis.protocolName, value = clamped))
     }
@@ -44,6 +60,9 @@ class AxisSender(
      * Usado ao soltar o analógico.
      */
     fun sendCenter(axis: StickAxis) {
+        if (axis == StickAxis.LeftStickX) {
+            lastLeftXValue = 0f
+        }
         filter.reset()
         sendPacket(AxisPacket(axis = axis.protocolName, value = 0f))
     }
@@ -54,6 +73,7 @@ class AxisSender(
      */
     fun reset() {
         filter.reset()
+        lastLeftXValue = 0f
     }
 
     private fun sendPacket(packet: AxisPacket) {

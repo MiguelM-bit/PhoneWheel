@@ -6,6 +6,20 @@ import kotlin.math.pow
 private const val RESPONSE_CURVE_REF_DEG_PER_SEC = 90f
 private const val RESPONSE_CURVE_GAMMA = 0.85f
 
+/**
+ * Curso físico completo do volante, em graus, para cada extremo.
+ *
+ * Este é o intervalo que o usuário precisa girar o aparelho (aumentado pela
+ * sensibilidade) para atingir o lock completo. Com a faixa antiga de ±450° o
+ * lock completo exigia ~225° de rotação física (padrão 2.0×), o que tornava o
+ * volante "fraco". Com ±60°, o lock completo acontece com ~30° no padrão 2.0×.
+ *
+ * O valor é normalizado em [SteeringPipeline.getNormalizedValue] para
+ * [-1.0, +1.0]. Não confundir com a faixa de fios do protocolo "steering"
+ * (±450°), que é usada apenas para serializar ângulos na rede.
+ */
+const val STEERING_ANGLE_RANGE_DEG = 60f
+
 internal fun applyResponseCurve(velocityDegPerSec: Float): Float {
     if (velocityDegPerSec == 0f) return 0f
     val sign = if (velocityDegPerSec > 0f) 1f else -1f
@@ -29,8 +43,8 @@ internal fun applyResponseCurve(velocityDegPerSec: Float): Float {
  * A classe não conhece sobre Activity, UI, UDP ou controle virtual.
  */
 class SteeringProcessor(
-    private val minAngle: Float = -450f,
-    private val maxAngle: Float = 450f,
+    private val minAngle: Float = -STEERING_ANGLE_RANGE_DEG,
+    private val maxAngle: Float = STEERING_ANGLE_RANGE_DEG,
     sensitivity: Float = 1.0f,
     var gyroAxis: GyroAxis = GyroAxis.Z
 ) {

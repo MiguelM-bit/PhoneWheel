@@ -562,7 +562,7 @@ private void OnWatchdogConnectionLost(object? sender, ConnectionLostEventArgs ar
                             _pressedButtons.TryRemove(args.Packet.Button, out _);
                         }
 
-                        Log(EngineLogLevel.Info, "Botão {0} {1} de {2}",
+                        Log(EngineLogLevel.Debug, "Botão {0} {1} de {2}",
                             args.Packet.Button,
                             args.Packet.Pressed ? "pressionado" : "liberado",
                             ipKey);
@@ -621,7 +621,7 @@ private void OnWatchdogConnectionLost(object? sender, ConnectionLostEventArgs ar
                     AxisId = axisId,
                     Value = args.Packet.Value
                 });
-                Log(EngineLogLevel.Info, "Eixo {0} = {1:F3} de {2}",
+                Log(EngineLogLevel.Debug, "Eixo {0} = {1:F3} de {2}",
                     args.Packet.Axis, args.Packet.Value, ipKey);
             }
             else

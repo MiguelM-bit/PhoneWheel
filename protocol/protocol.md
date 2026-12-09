@@ -46,7 +46,7 @@ Este é o primeiro tipo de pacote definido no protocolo. Representa o estado atu
 | Campo       | Tipo   | Unidade                  | Descrição                                                                 |
 |-------------|--------|--------------------------|----------------------------------------------------------------------------|
 | `type`      | string | -                        | Identifica o tipo de mensagem. Para este pacote, o valor é sempre `"steering"`. Permite que o receptor distinga diferentes tipos de mensagens no futuro. |
-| `angle`     | float  | graus (°)                | Ângulo de direção acumulado, calculado pelo `SteeringProcessor` a partir da integração da velocidade angular do giroscópio ao longo do tempo. Varia dentro do intervalo configurado (inicialmente `-450°` a `+450°`). |
+| `angle`     | float  | graus (°)                | Ângulo de direção no intervalo **`-450°` a `+450°`** (faixa de fios do protocolo; o servidor normaliza por 450). No modo volante o Android envia aqui o valor normalizado do volante reescalado para essa faixa; o curso físico do aparelho é menor (`STEERING_ANGLE_RANGE_DEG` = ±60°). |
 | `gyro`      | float  | radianos por segundo (rad/s) | Velocidade angular instantânea lida diretamente do sensor de giroscópio no eixo configurado (X, Y ou Z), antes da integração. Representa o dado "bruto" no momento do envio. |
 | `timestamp` | long   | milissegundos (ms) desde a época Unix (Unix epoch) | Momento em que o pacote foi gerado no dispositivo Android. Usado para identificar a ordem/recência dos pacotes e permitir que o receptor descarte pacotes atrasados ou fora de ordem. |
 
@@ -255,7 +255,7 @@ Enviado pelo Android quando o usuário pressiona ou libera um botão. Permite ac
 2. **Windows** valida que o cliente está autenticado (handshake `connect` concluído) antes de processar.
 3. **Windows** encaminha o evento ao controle virtual (`SetButton(button, pressed)`).
 4. O mapeamento do identificador lógico para o botão físico depende do backend:
-   - **vJoy**: o identificador é usado diretamente como índice de botão do dispositivo (1-based: ID 0 → botão vJoy 1, etc.).
+   - **vJoy**: IDs 0-9 → botões vJoy 1-10 (1-based); IDs 10-13 (D-pad) → **POV hat**; IDs 14-15 (LT/RT) → botões vJoy **11** e **12**. O protocolo inteiro cabe em um dispositivo com **≥ 12 botões**.
    - **Xbox 360 (ViGEmBus)**: 0-13 mapeiam para A, B, X, Y, LB, RB, LS, RS, Back, Start, DPadUp, DPadDown, DPadLeft, DPadRight. 14-15 (LT/RT) são mapeados para os eixos de trigger (LeftTrigger/RightTrigger) como estados digitais (0 ou 255).
 5. Botões fora do intervalo suportado são rejeitados pelo Windows (log de erro, sem derrubar o servidor).
 

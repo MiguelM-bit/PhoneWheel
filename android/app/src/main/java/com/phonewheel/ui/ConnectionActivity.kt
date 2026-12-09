@@ -12,9 +12,6 @@ import com.phonewheel.connection.ConnectionHolder
 import com.phonewheel.databinding.ActivityConnectionBinding
 import com.phonewheel.model.SteeringPacket
 import com.phonewheel.network.ConnectionState
-import com.phonewheel.sensor.GyroscopeManager
-import com.phonewheel.sensor.SensorNotAvailableException
-import com.phonewheel.sensor.SteeringProcessor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,17 +27,25 @@ import kotlinx.coroutines.launch
  * - Informar IP e porta do servidor (ou usar a descoberta automática);
  * - Conectar/desconectar via [ConnectionHolder.connectionManager];
  * - Refletir o estado real da conexão (Desconectado, Conectando, Conectado, Erro);
+ * - Manter a conexão viva (keep-alive de steering) enquanto conectado;
  * - Navegar para a [ControllerActivity] quando conectado, reutilizando a mesma conexão.
  */
 class ConnectionActivity : AppCompatActivity() {
 
     companion object {
         private const val SEND_INTERVAL_MS = 50L
+
+        /**
+         * Faixa de ângulo do pacote "steering" no protocolo (±450°).
+         *
+         * O servidor normaliza o ângulo por essa faixa e devolve um valor em
+         * [-1.0, +1.0]. O ângulo enviado aqui é apenas a representação "em fios"
+         * do valor atual do eixo esquerdo X — ver [startSendingSteeringUpdates].
+         */
+        private const val STEERING_WIRE_RANGE_DEG = 450f
     }
 
     private lateinit var binding: ActivityConnectionBinding
-    private lateinit var gyroscopeManager: GyroscopeManager
-    private lateinit var steeringProcessor: SteeringProcessor
     private lateinit var connectionManager: com.phonewheel.connection.ConnectionManager
     private lateinit var serverDiscovery: com.phonewheel.network.ServerDiscovery
 
@@ -52,44 +57,11 @@ class ConnectionActivity : AppCompatActivity() {
         binding = ActivityConnectionBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setupSteeringProcessor()
-        setupGyroscope()
         setupNetwork()
 
         // Após recriação (ex.: rotação) com conexão ativa, retoma o envio de steering.
         if (connectionManager.isConnected()) {
             startSendingSteeringUpdates()
-        }
-    }
-
-    private fun setupSteeringProcessor() {
-        steeringProcessor = SteeringProcessor(
-            minAngle = -450f,
-            maxAngle = 450f,
-            sensitivity = 1.0f,
-            gyroAxis = com.phonewheel.sensor.GyroAxis.Z
-        )
-    }
-
-    private fun setupGyroscope() {
-        gyroscopeManager = GyroscopeManager(this)
-
-        if (!gyroscopeManager.hasGyroscope()) {
-            Toast.makeText(
-                this,
-                "Este dispositivo não possui giroscópio",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-
-        try {
-            gyroscopeManager.setOnSensorDataChangedListener { x, y, z ->
-                steeringProcessor.processGyroscopeData(x, y, z)
-            }
-            gyroscopeManager.startListening()
-        } catch (e: SensorNotAvailableException) {
-            Toast.makeText(this, e.message, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -176,13 +148,27 @@ class ConnectionActivity : AppCompatActivity() {
             }
         }
 
+    /**
+     * Keep-alive de steering: envia um pacote "steering" a cada 50 ms enquanto
+     * conectado, para que o watchdog do servidor (500 ms) não derrube a sessão.
+     *
+     * O ângulo carrega o valor atual do eixo esquerdo X (espelho do AxisSender),
+     * e não um ângulo de giroscópio próprio. Motivo: o servidor encaminha
+     * "steering" e "left_x" para o MESMO eixo no backend Xbox 360 (LeftThumbX);
+     * um ângulo congelado (giroscópio pausado quando a tela vai para segundo
+     * plano) sobrescreveria o valor do volante/analog 20× por segundo e anularia
+     * a direção. Com o espelho, os dois caminhos carregam o mesmo número.
+     *
+     * No vJoy, "steering" vai para o eixo Z (mapeado como volante nos jogos) e
+     * "left_x" para o X; o espelho também faz o Z acompanhar o volante corretamente.
+     */
     private fun startSendingSteeringUpdates() {
         stopSendingSteeringUpdates()
         sendingJob = lifecycleScope.launch {
             while (isActive && connectionManager.isConnected()) {
                 val packet = SteeringPacket(
-                    angle = steeringProcessor.getCurrentAngle(),
-                    gyro = steeringProcessor.getLastRawAngularVelocity()
+                    angle = ConnectionHolder.axisSender.lastLeftXValue * STEERING_WIRE_RANGE_DEG,
+                    gyro = 0f
                 )
                 connectionManager.sendSteeringPacket(packet)
                 delay(SEND_INTERVAL_MS)
@@ -242,28 +228,11 @@ class ConnectionActivity : AppCompatActivity() {
         }
     }
 
-    override fun onPause() {
-        super.onPause()
-        gyroscopeManager.stopListening()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (gyroscopeManager.hasGyroscope()) {
-            try {
-                gyroscopeManager.startListening()
-            } catch (e: SensorNotAvailableException) {
-                // Ignorar se não estiver disponível
-            }
-        }
-    }
-
     override fun onDestroy() {
         super.onDestroy()
         stopSendingSteeringUpdates()
         if (isFinishing) {
             connectionManager.disconnect()
         }
-        gyroscopeManager.cleanup()
     }
 }

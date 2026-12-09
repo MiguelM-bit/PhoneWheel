@@ -54,4 +54,29 @@ class SteeringProcessorTest {
         processor.sensitivity = 0f
         assertEquals(1.5f, processor.sensitivity, 0.0001f)
     }
+
+    @Test
+    fun `default physical range is sixty degrees per side`() {
+        val processor = SteeringProcessor()
+        assertEquals(-STEERING_ANGLE_RANGE_DEG, processor.getAngleRange().first, 0.0001f)
+        assertEquals(STEERING_ANGLE_RANGE_DEG, processor.getAngleRange().second, 0.0001f)
+        assertEquals(60f, STEERING_ANGLE_RANGE_DEG, 0.0001f)
+    }
+
+    @Test
+    fun `angle is clamped to the physical range`() {
+        val processor = SteeringProcessor()
+        processor.setAngle(10_000f)
+        assertEquals(STEERING_ANGLE_RANGE_DEG, processor.getCurrentAngle(), 0.0001f)
+        processor.setAngle(-10_000f)
+        assertEquals(-STEERING_ANGLE_RANGE_DEG, processor.getCurrentAngle(), 0.0001f)
+    }
+
+    @Test
+    fun `recenter resets the accumulated angle`() {
+        val processor = SteeringProcessor()
+        processor.setAngle(45f)
+        processor.recenter()
+        assertEquals(0f, processor.getCurrentAngle(), 0.0001f)
+    }
 }

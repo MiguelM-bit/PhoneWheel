@@ -1,6 +1,8 @@
 package com.phonewheel.steering
 
+import com.phonewheel.sensor.STEERING_ANGLE_RANGE_DEG
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -27,14 +29,14 @@ class SteeringPipelineTest {
     @Test
     fun `full right is plus one`() {
         val pipeline = pipeline()
-        pipeline.steeringProcessor.setAngle(450f)
+        pipeline.steeringProcessor.setAngle(STEERING_ANGLE_RANGE_DEG)
         assertEquals(1f, pipeline.getNormalizedValue(), 0.0001f)
     }
 
     @Test
     fun `full left is minus one`() {
         val pipeline = pipeline()
-        pipeline.steeringProcessor.setAngle(-450f)
+        pipeline.steeringProcessor.setAngle(-STEERING_ANGLE_RANGE_DEG)
         assertEquals(-1f, pipeline.getNormalizedValue(), 0.0001f)
     }
 
@@ -60,6 +62,25 @@ class SteeringPipelineTest {
     }
 
     @Test
+    fun `deadzone edge is continuous`() {
+        val pipeline = pipeline()
+        pipeline.steeringProcessor.setAngle(4.9f)
+        assertEquals(0f, pipeline.getNormalizedValue(), 0.0001f)
+
+        // Logo acima da deadzone a saída deve ser mínima: (5.1 - 5) / (60 - 5).
+        pipeline.steeringProcessor.setAngle(5.1f)
+        val justAbove = pipeline.getNormalizedValue()
+        assertTrue("jump too large at deadzone edge: $justAbove", justAbove in 0f..0.01f)
+    }
+
+    @Test
+    fun `full lock still reaches one after deadzone compensation`() {
+        val pipeline = pipeline()
+        pipeline.steeringProcessor.setAngle(STEERING_ANGLE_RANGE_DEG)
+        assertEquals(1f, pipeline.getNormalizedValue(), 0.0001f)
+    }
+
+    @Test
     fun `recenter returns to zero`() {
         val pipeline = pipeline()
         pipeline.steeringProcessor.setAngle(200f)
@@ -78,7 +99,7 @@ class SteeringPipelineTest {
     @Test
     fun `smoothing eases the normalized value`() {
         val pipeline = pipeline(smoothingFactor = 0.5f)
-        pipeline.steeringProcessor.setAngle(450f)
+        pipeline.steeringProcessor.setAngle(STEERING_ANGLE_RANGE_DEG)
         assertEquals(1f, pipeline.getNormalizedValue(), 0.0001f)
         pipeline.steeringProcessor.setAngle(0f)
         assertEquals(0.5f, pipeline.getNormalizedValue(), 0.0001f)
@@ -88,6 +109,20 @@ class SteeringPipelineTest {
     @Test
     fun `normalize range comes from the steering processor`() {
         val pipeline = pipeline()
-        assertEquals(450f, pipeline.steeringProcessor.getAngleRange().second, 0.0001f)
+        assertEquals(
+            STEERING_ANGLE_RANGE_DEG,
+            pipeline.steeringProcessor.getAngleRange().second,
+            0.0001f
+        )
+    }
+
+    @Test
+    fun `physical range is reduced to sixty degrees`() {
+        // Faixa física: ±60°. Com a sensibilidade padrão (2.0x) o lock completo
+        // acontece com ~30° de rotação do aparelho (antes: ~225°).
+        assertEquals(60f, STEERING_ANGLE_RANGE_DEG, 0.0001f)
+        val pipeline = pipeline()
+        assertEquals(-60f, pipeline.steeringProcessor.getAngleRange().first, 0.0001f)
+        assertEquals(60f, pipeline.steeringProcessor.getAngleRange().second, 0.0001f)
     }
 }

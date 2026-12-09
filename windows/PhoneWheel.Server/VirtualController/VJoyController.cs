@@ -39,6 +39,20 @@ public class VJoyController : IVirtualController
     private const int DPadLeftButton = 12;
     private const int DPadRightButton = 13;
 
+    // IDs dos gatilhos no protocolo (0-based).
+    private const int LeftTriggerButton = 14;
+    private const int RightTriggerButton = 15;
+
+    // Slots vJoy (1-based) usados por LT/RT. Os slots 11-14 ficam ociosos porque
+    // o D-pad usa o POV hat (não botões); mapear LT/RT para 15/16 exigiria um
+    // dispositivo com 16 botões (a documentação exige apenas 12) e ainda colidiria
+    // com a faixa buttons[12..15] que a Gamepad API preenche com o POV hat.
+    private const uint LeftTriggerVJoyButton = 11;
+    private const uint RightTriggerVJoyButton = 12;
+
+    // Número mínimo de botões exigido do dispositivo vJoy.
+    private const uint RequiredButtonCount = 12;
+
     // Índice do POV hat (0-based, primeiro hat).
     private const uint PovIndex = 0;
 
@@ -171,7 +185,7 @@ public class VJoyController : IVirtualController
                             $"Falha ao adquirir o dispositivo vJoy {_deviceId}.");
                     }
 
-                    // O gamepad virtual usa 16 botões (A/B/X/Y/LB/RB/LS/RS/Back/Start/LT/RT),
+                    // O gamepad virtual usa 12 botões (A/B/X/Y/LB/RB/LS/RS/Back/Start/LT/RT),
                                         // o D-pad via POV hat e os eixos X/Y/Rx/Ry. A configuração é
                                         // validada de forma NÃO-bloqueante: o controle conecta mesmo
                                         // incompleto, e botões/eixos existentes funcionam. Avisos são
@@ -179,20 +193,23 @@ public class VJoyController : IVirtualController
                                         _configurationWarnings.Clear();
 
                                         // --- Botões ---
-                                        // O gamepad usa 16 botões (IDs 0-15):
-                                        //   0-7:   A, B, X, Y, LB, RB, LS, RS
-                                        //   8-9:   Back, Start
+                                        // O protocolo define 16 IDs (0-15); o dispositivo
+                                        // vJoy precisa de apenas 12 botões físicos:
+                                        //   0-9:   A, B, X, Y, LB, RB, LS, RS, Back, Start
+                                        //          → botões vJoy 1-10 (1-based)
                                         //   10-13: D-pad (UP/DOWN/LEFT/RIGHT) — mapeados via POV hat
-                                        //   14:    LT (botão digital)
-                                        //   15:    RT (botão digital)
-                                        // O D-pad (UP/DOWN/LEFT/RIGHT) usa POV hat, não botões.
+                                        //   14:    LT (botão digital) → botão vJoy 11
+                                        //   15:    RT (botão digital) → botão vJoy 12
+                                        // O D-pad (UP/DOWN/LEFT/RIGHT) usa POV hat, não botões,
+                                        // por isso 12 botões cobrem o protocolo inteiro.
                                         var buttonCount = _controller.ButtonCount;
-                                        if (buttonCount < 16)
+                                        if (buttonCount < RequiredButtonCount)
                                         {
                                             _configurationWarnings.Add(
                                                 $"Dispositivo vJoy {_deviceId} possui apenas {buttonCount} botões. " +
-                                                "A/LT/RT (protocolo 0-15 → botões vJoy 1-16) não funcionarão completamente. " +
-                                                "No 'Configure vJoy', defina o número de botões para pelo menos 16.");
+                                                $"LT/RT (protocolo {LeftTriggerButton}/{RightTriggerButton} → botões vJoy " +
+                                                $"{LeftTriggerVJoyButton}/{RightTriggerVJoyButton}) não funcionarão. " +
+                                                $"No 'Configure vJoy', defina o número de botões para pelo menos {RequiredButtonCount}.");
                                         }
 
                                         // --- Eixos ---
@@ -384,7 +401,9 @@ public class VJoyController : IVirtualController
 
                                     // O protocolo usa IDs 0-based (A=0, B=1, ...), mas o SDK
                                     // vJoy é 1-based (PressButton(1) = primeiro botão).
-                                    var vjoyButton = (uint)(button + 1);
+                                    // LT/RT (14/15) ocupam os slots vJoy 11/12, que ficam livres
+                                    // porque o D-pad usa o POV hat.
+                                    var vjoyButton = MapProtocolButtonToVJoy(button);
 
                                     var ok = pressed
                                         ? _controller.PressButton(vjoyButton)
@@ -394,7 +413,7 @@ public class VJoyController : IVirtualController
                                     {
                                         throw new VirtualControllerException(
                                             $"Falha ao definir botão {button} (vJoy {vjoyButton}) do vJoy {_deviceId}. " +
-                                            "Verifique se o dispositivo possui pelo menos 16 botões no 'Configure vJoy'.");
+                                            $"Verifique se o dispositivo possui pelo menos {RequiredButtonCount} botões no 'Configure vJoy'.");
                                     }
                                 }
                 catch (VirtualControllerException)
@@ -409,6 +428,31 @@ public class VJoyController : IVirtualController
                 }
             }
         }
+
+    /// <summary>
+    /// Converte um ID de botão do protocolo PhoneWheel (0-based) no número de
+    /// botão do vJoy (1-based).
+    ///
+    /// O D-pad (10-13) não chega aqui (usa o POV hat). LT/RT (14/15) vão para
+    /// os slots 11/12 em vez de 15/16: assim o protocolo inteiro cabe em 12
+    /// botões e LT/RT não caem na faixa buttons[12..15] que a Gamepad API
+    /// preenche com o POV hat.
+    /// </summary>
+    internal static uint MapProtocolButtonToVJoy(int button)
+    {
+        if (button < 0 || button > RightTriggerButton)
+        {
+            throw new VirtualControllerException(
+                $"Botão {button} fora do intervalo do protocolo PhoneWheel (0-{RightTriggerButton}).");
+        }
+
+        return button switch
+        {
+            LeftTriggerButton => LeftTriggerVJoyButton,
+            RightTriggerButton => RightTriggerVJoyButton,
+            _ => (uint)(button + 1)
+        };
+    }
 
     /// <summary>
     /// Atualiza o estado do D-pad e envia o novo valor ao POV hat do vJoy.

@@ -34,6 +34,9 @@ public class ViGEmController : IVirtualController
     private ViGEmClient? _client;
     private IXbox360Controller? _controller;
 
+    private DateTime _lastConnectAttempt = DateTime.MinValue;
+    private static readonly TimeSpan ReconnectInterval = TimeSpan.FromSeconds(2);
+
     // Limites do eixo LeftThumbX do Xbox 360 (XInput).
     private const short AxisMin = short.MinValue; // -32768
     private const short AxisMax = short.MaxValue; //  32767
@@ -66,30 +69,83 @@ public class ViGEmController : IVirtualController
                     throw new ObjectDisposedException(nameof(ViGEmController));
                 }
 
-                if (_connected)
-                {
-                    return; // Já conectado
-                }
-
-                try
-                {
-                    _client = new ViGEmClient();
-                    _controller = _client.CreateXbox360Controller();
-                    _controller.Connect();
-
-                    _connected = true;
-                    _status = VirtualControllerStatus.Connected;
-                }
-                catch (Exception ex)
-                {
-                    _status = VirtualControllerStatus.Error;
-                    throw new VirtualControllerException(
-                        "Erro ao conectar ao ViGEmBus. Verifique se o driver ViGEmBus " +
-                        $"está instalado (https://github.com/nefarius/ViGEmBus/releases). Detalhe: {ex.Message}",
-                        ex);
-                }
+                ConnectLocked();
             }
         }
+
+    private void ConnectLocked()
+    {
+        if (_connected)
+        {
+            return; // Já conectado
+        }
+
+        _lastConnectAttempt = DateTime.UtcNow;
+
+        try
+        {
+            _client = new ViGEmClient();
+            _controller = _client.CreateXbox360Controller();
+            _controller.Connect();
+
+            _connected = true;
+            _status = VirtualControllerStatus.Connected;
+        }
+        catch (Exception ex)
+        {
+            ReleaseLocked();
+            _status = VirtualControllerStatus.Error;
+            throw new VirtualControllerException(
+                "Erro ao conectar ao ViGEmBus. Verifique se o driver ViGEmBus " +
+                $"está instalado (https://github.com/nefarius/ViGEmBus/releases). Detalhe: {ex.Message}",
+                ex);
+        }
+    }
+
+    // Reconecta automaticamente quando o controle virtual não está ativo
+    // (driver iniciado depois do servidor, ou falha transitória). Tentativas são
+    // limitadas a ReconnectInterval para não gerar exceções a cada pacote.
+    private bool EnsureConnectedLocked()
+    {
+        if (_connected)
+        {
+            return true;
+        }
+
+        if (DateTime.UtcNow - _lastConnectAttempt < ReconnectInterval)
+        {
+            return false;
+        }
+
+        ConnectLocked();
+        return true;
+    }
+
+    private void ReleaseLocked()
+    {
+        try
+        {
+            _controller?.Disconnect();
+        }
+        catch
+        {
+            // Driver pode já ter sido removido; liberar o restante mesmo assim.
+        }
+
+        _controller = null;
+
+        try
+        {
+            _client?.Dispose();
+        }
+        catch
+        {
+        }
+
+        _client = null;
+        _connected = false;
+        _lastSteeringValue = double.NaN;
+    }
 
     public void SetSteering(double value)
     {
@@ -100,10 +156,9 @@ public class ViGEmController : IVirtualController
                     throw new ObjectDisposedException(nameof(ViGEmController));
                 }
 
-                if (!_connected)
+                if (!EnsureConnectedLocked())
                 {
-                    throw new VirtualControllerException(
-                        "Não conectado ao ViGEmBus. Chame Connect() primeiro.");
+                    return;
                 }
 
                 // Validar valor normalizado
@@ -149,6 +204,7 @@ public class ViGEmController : IVirtualController
                 }
                 catch (Exception ex)
                 {
+                    ReleaseLocked();
                     _status = VirtualControllerStatus.Error;
                     throw new VirtualControllerException(
                         $"Erro ao definir direção: {ex.Message}", ex);
@@ -165,10 +221,9 @@ public class ViGEmController : IVirtualController
                     throw new ObjectDisposedException(nameof(ViGEmController));
                 }
 
-                if (!_connected)
+                if (!EnsureConnectedLocked())
                 {
-                    throw new VirtualControllerException(
-                        "Não conectado ao ViGEmBus. Chame Connect() primeiro.");
+                    return;
                 }
 
                 try
@@ -229,6 +284,7 @@ public class ViGEmController : IVirtualController
                 }
                 catch (Exception ex)
                 {
+                    ReleaseLocked();
                     _status = VirtualControllerStatus.Error;
                     throw new VirtualControllerException(
                         $"Erro ao definir botão: {ex.Message}", ex);
@@ -245,10 +301,9 @@ public class ViGEmController : IVirtualController
                 throw new ObjectDisposedException(nameof(ViGEmController));
             }
 
-            if (!_connected)
+            if (!EnsureConnectedLocked())
             {
-                throw new VirtualControllerException(
-                    "Não conectado ao ViGEmBus. Chame Connect() primeiro.");
+                return;
             }
 
             // Triggers ainda não são suportados pelo backend Xbox 360.
@@ -312,6 +367,7 @@ public class ViGEmController : IVirtualController
             }
             catch (Exception ex)
             {
+                ReleaseLocked();
                 _status = VirtualControllerStatus.Error;
                 throw new VirtualControllerException(
                     $"Erro ao definir eixo: {ex.Message}", ex);

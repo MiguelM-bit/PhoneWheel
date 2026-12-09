@@ -53,7 +53,11 @@ class GyroscopeManager(context: Context) : SensorEventListener {
         sensorManager.registerListener(
             this,
             gyroscopeSensor,
-            SensorManager.SENSOR_DELAY_NORMAL
+            // SENSOR_DELAY_NORMAL entrega ~5 Hz: a integração do ângulo dava
+            // passos visíveis e o volante respondia devagar. SENSOR_DELAY_GAME
+            // (~50 Hz) mantém a curva suave sem aumentar o custo de CPU de forma
+            // relevante (apenas enquanto o modo volante está ativo).
+            SensorManager.SENSOR_DELAY_GAME
         )
         isListening = true
     }

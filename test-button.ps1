@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # Script de teste: pacote de botão (BUTTON) via UDP
 # 1. Envia CONNECT e aguarda CONNECT_ACK (autenticação)
-# 2. Envia sequência de BUTTON (press/release) para os botões 0..3
+# 2. Envia sequência de BUTTON (press/release) para os botões 0..15
 # 3. Envia STEERING para manter a conexão viva no watchdog
 
 $serverIP = "127.0.0.1"
@@ -68,8 +68,8 @@ Write-Host ""
 Write-Host "[SEND] Enviando sequência de botões (press/release)..." -ForegroundColor Gray
 
 # Mapeamento oficial: 0=A, 1=B, 2=X, 3=Y, 4=LB, 5=RB, 6=LS, 7=RS, 8=Back, 9=Start,
-# 10=DPadUp, 11=DPadDown, 12=DPadLeft, 13=DPadRight
-$buttons = @(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+# 10=DPadUp, 11=DPadDown, 12=DPadLeft, 13=DPadRight, 14=LT, 15=RT
+$buttons = @(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
 
 foreach ($button in $buttons) {
     # Pressionar

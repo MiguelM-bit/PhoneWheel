@@ -41,7 +41,7 @@ Monorepo que integra um **aplicativo Android** (Kotlin) a um **servidor Windows*
 
 ### Fluxo de dados
 
-1. **Android** lê o giroscópio, integra a velocidade angular em um ângulo acumulado (`-450°` a `+450°`) e envia pacotes JSON via UDP a cada ~50ms.
+1. **Android** lê o giroscópio, integra a velocidade angular em um ângulo acumulado (`-60°` a `+60°`, curso físico do volante), normaliza para `[-1.0, +1.0]` e envia o resultado como `axis left_x` e como `steering` (ângulo de fio `±450°`) via UDP a cada ~50 ms.
 2. **Windows** recebe na porta `5005`, valida o JSON, aplica calibração → deadzone → normalização → suavização e envia o valor normalizado `[-1.0, +1.0]` ao controlador virtual.
 3. **Botões**: a UI do Android envia eventos de botão (`type: "button"`) pela mesma conexão UDP; o servidor valida o cliente e encaminha `button`/`pressed` para `IVirtualController.SetButton()`.
 4. **Eixos analógicos**: o Android pode enviar valores de analógico (`type: "axis"`, ex: `left_x`, `right_y`) normalizados em `[-1.0, 1.0]`; o servidor encaminha para `IVirtualController.SetAxis()`.
@@ -56,14 +56,14 @@ Monorepo que integra um **aplicativo Android** (Kotlin) a um **servidor Windows*
 PhoneWheel/
 ├── android/                          # Aplicativo Android (Kotlin)
 │   └── app/src/main/java/com/phonewheel/
-│       ├── ui/          # ConnectionActivity, ControllerActivity, PreviewControllerActivity
-│       ├── sensor/      # GyroscopeManager, GyroAxis
-│       ├── steering/    # SteeringProcessor, Calibration/Sensitivity/Deadzone/Smoothing
-│       ├── network/     # UdpClient, PacketSerializer, ServerDiscovery, ConnectionState
-│       ├── connection/  # ConnectionManager (handshake, heartbeat, reconexão)
-│       ├── model/       # SteeringPacket, ConnectionPackets (connect/discover), AxisPacket, ButtonPacket
+│       ├── ui/          # ConnectionActivity, ControllerActivity, PreviewControllerActivity, ControllerWindowHelper, SteeringWheelView, SteeringIndicatorView
+│       ├── ui/controls/ # VirtualButton, VirtualAnalogStick, VirtualDPad, SettingsOverlayView (UI do Controller Screen)
+│       ├── sensor/      # GyroscopeManager, SteeringProcessor (integração do giroscópio)
+│       ├── steering/    # SteeringPipeline, CalibrationManager, SensitivityManager, DeadzoneManager, SmoothingManager
+│       ├── network/     # UdpClient, ServerDiscovery, ButtonSender, ButtonPressMerger, AxisSender, AxisValueFilter, *PacketSerializer
+│       ├── connection/  # ConnectionManager (handshake, heartbeat, reconexão), ConnectionHolder
+│       ├── model/       # SteeringPacket, ConnectionPackets (connect/discover), AxisPacket, ButtonPacket, StickId, StickAxis
 │       ├── input/       # GamepadManager, GamepadController, GamepadDevice, GamepadState, GamepadInput, GamepadAxis, GamepadButton, GamepadHat, GamepadHost, GamepadNetworkBridge, GamepadSendHints, GamepadDiagnostics, GamepadDetector, InputMapper, InputSource
-│       ├── controls/    # Virtual button, stick, d-pad, settings overlay (UI do Controller Screen)
 │       └── settings/    # SettingsManager
 ├── windows/                          # Servidor Windows (C#/.NET)
 │   ├── PhoneWheel.Server/            # Núcleo do servidor (biblioteca + host console)
@@ -79,11 +79,15 @@ PhoneWheel/
 │   └── PhoneWheel.Server.UI/         # Interface visual WPF (volante + status)
 │       ├── MainWindow.xaml           # Volante giratório, painel de valores, log
 │       ├── ViewModels/   # MainViewModel, RelayCommand
+│       ├── Configuration/ # AppConfig (config.json: backend e modo debug)
+│       ├── Maintenance/  # CacheCleaner (limpeza de cache e crash.log)
 │       └── App.xaml                  # Bootstrap da aplicação
 ├── protocol/
 │   └── protocol.md                   # Especificação do protocolo UDP (fonte da verdade)
 ├── test-discovery.ps1                # Teste de descoberta de servidor
 ├── test-udp-client.ps1               # Teste de envio de pacotes UDP
+├── test-axis.ps1                     # Teste de eixos analógicos (pacote axis)
+├── test-button.ps1                   # Teste de botões (pacote button, 0..15)
 ├── test-steering-processing.ps1      # Teste de cenários de direção
 └── TESTING.md                        # Como usar e testar o projeto
 ```
@@ -126,7 +130,6 @@ Abre a janela WPF com:
 - **Volante giratório** que acompanha o ângulo de inclinação do celular
 - Painel com ângulo recebido, calibrado, normalizado, giroscópio e contagem de pacotes
 - **Seletor de controlador virtual** (vJoy ou Xbox 360) e log em tempo real
-- Aba **Teste de controle** com o [controllertest.io](https://controllertest.io) embutido (WebView2) para validar os botões do controle virtual
 
 ### Console (alternativa)
 
@@ -155,7 +158,7 @@ Para o Windows reconhecer o volante como um controle real em jogos, instale **um
 1. Baixe o instalador em <https://sourceforge.net/projects/vjoystick/> (versão 2.2.1 ou superior).
 2. Instale e abra o **vJoy Config**.
 3. Em "Device 1", marque **Enable** e defina **Axis Z** como o eixo do volante (o servidor envia o valor normalizado no eixo Z).
-4. Para o **gamepad completo** (botões + D-pad + analógicos), defina **Buttons ≥ 14** e habilite os eixos **X, Y, Rx, Ry** (além do Z).
+4. Para o **gamepad completo** (botões + D-pad + analógicos), defina **Buttons ≥ 12** e habilite os eixos **X, Y, Rx, Ry** (além do Z) e **1 Continuous POV**.
 5. Aplique as configurações. O Windows passa a listar um "vJoy Device" em Dispositivos de Jogo.
 
 ### Opção B — ViGEmBus (Xbox 360 / XInput)
@@ -174,6 +177,16 @@ A especificação completa dos pacotes (`steering`, `connect`, `connect_ack`, `d
 
 Instruções de uso e teste — incluindo a **descoberta de servidor** — estão em [`TESTING.md`](TESTING.md).
 
+**Testes unitários (Android)**: 113 testes (JUnit), cobrindo pipeline de direção, controles virtuais, filtro de eixos, envio de botões e mapeamento de gamepad.
+
+```bash
+cd android
+gradlew.bat testDebugUnitTest     # Windows
+./gradlew testDebugUnitTest        # Linux/Mac
+```
+
+O servidor Windows ainda não possui projeto de testes unitários.
+
 ## ✅ Status Atual
 
 | Área | Status |
@@ -190,9 +203,9 @@ Instruções de uso e teste — incluindo a **descoberta de servidor** — estã
 | Eixos analógicos (pacote `axis`, Android → Windows) | ✅ Implementado |
 | Controller Screen (gamepad virtual completo em paisagem) | ✅ Implementado |
 | Liberação de botões na perda de conexão | ✅ Implementado |
-| Teste de controle (controllertest.io na UI) | ✅ Implementado |
-| Teste em jogo real | ⚠️ Pendente (ver [TESTING.md](TESTING.md)) |
-| Testes unitários | ❌ Não existem |
+| Teste em jogo real | ✅ Validado (ver [TESTING.md](TESTING.md)) |
+| Testes unitários (Android) | ✅ 113 testes passando |
+| Testes unitários (Windows) | ❌ Não existem |
 
 ## 🗓️ Roadmap
 
@@ -205,10 +218,9 @@ Instruções de uso e teste — incluindo a **descoberta de servidor** — estã
 - [x] Integração real com ViGEmBus (Xbox 360)
 - [x] Botões touch (Android) → controle virtual (Windows)
 - [x] Liberação de botões na perda de conexão
-- [x] Testador de controle embutido (controllertest.io)
 - [x] Controller Screen (gamepad virtual completo em paisagem)
 - [x] Testes unitários (Android: controles virtuais, filtro de eixos)
-- [ ] Teste em jogo real (validação final)
+- [x] Teste em jogo real (validação final)
 - [ ] Testes unitários (Windows)
 - [ ] Configuração via arquivo (calibração, deadzone, porta)
 - [ ] Múltiplos dispositivos Android simultâneos
@@ -218,8 +230,9 @@ Instruções de uso e teste — incluindo a **descoberta de servidor** — estã
 
 - Ambos os dispositivos devem estar na **mesma rede local** (broadcast não atravessa subnets).
 - O protocolo é JSON em texto puro sobre UDP — adequado para LAN confiável; criptografia fica para versões futuras.
-- Componentes órfãos existentes (SettingsManager, steering managers no Android; HandshakeManager, HeartbeatManager, ProfileManager, UIStatusManager no Windows) ainda não estão integrados ao fluxo principal.
+- Componentes órfãos (não usados pelo fluxo principal): `HandshakeManager`, `HeartbeatManager`, `ProfileManager` e `UIStatusManager` no servidor Windows. No Android, `SettingsManager` e os gerenciadores de steering já estão integrados.
+- O arquivo `config.json` hoje guarda apenas o backend de controle virtual e o modo debug; calibração, deadzone e porta ainda não são configuráveis por arquivo.
 
 ---
 
-**Status**: Em desenvolvimento | **Versão**: 2.0
+**Status**: Em desenvolvimento | **Versão**: 2.0 | Miguel Matheus

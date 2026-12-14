@@ -1,98 +1,166 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Layout do controle gamepad (landscape, tela cheia).
+
+  Composição por pesos (sem coordenadas absolutas):
+  - Colunas laterais (30%): gatilhos no topo (L2/L1 à esquerda, R2/R1 à direita),
+    analógico + D-Pad à esquerda; ABXY + analógico direito à direita.
+  - Coluna central (40%): faixa SELECT/START no topo, status de conexão, área
+    central livre e rodapé em trapézio (Config, Desconectar, modo volante).
+
+  Os IDs deste layout são lidos também por activity_controller_wheel.xml via
+  ActivityControllerBinding.bind(): todo ID aqui precisa existir lá com o mesmo tipo.
+  O modo volante (steeringPanel, steeringWheel, etc.) permanece GONE neste layout.
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
+    android:background="@drawable/bg_app_gradient"
     android:keepScreenOn="true"
     android:splitMotionEvents="true"
     tools:context=".ui.ControllerActivity">
 
+    <!-- Circuitos técnicos de fundo: decorativos, não recebem toque -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_controller_circuit"
+        android:importantForAccessibility="no" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
-        <!-- ===== LEFT COLUMN (35%) ===== -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="35"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:padding="8dp">
-
-            <!-- LT trigger button -->
-            <com.phonewheel.ui.controls.VirtualButton
-                android:id="@+id/buttonLT"
-                android:layout_width="match_parent"
-                android:layout_height="60dp"
-                android:layout_margin="4dp" />
-
-            <!-- LB shoulder button -->
-            <com.phonewheel.ui.controls.VirtualButton
-                android:id="@+id/buttonLB"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_margin="4dp" />
-
-            <!-- Spacer -->
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <!-- D-Pad -->
-            <com.phonewheel.ui.controls.VirtualDPad
-                android:id="@+id/dpad"
-                android:layout_width="160dp"
-                android:layout_height="160dp"
-                android:layout_gravity="center"
-                android:layout_margin="4dp" />
-
-            <!-- Spacer -->
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <!-- Left Stick + LS row -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <com.phonewheel.ui.controls.VirtualButton
-                    android:id="@+id/buttonLS"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_margin="4dp" />
-
-                <com.phonewheel.ui.controls.VirtualAnalogStick
-                    android:id="@+id/leftStick"
-                    android:layout_width="160dp"
-                    android:layout_height="160dp"
-                    android:layout_gravity="center"
-                    android:layout_margin="4dp" />
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <!-- ===== CENTER COLUMN (30%) ===== -->
+        <!-- ===== COLUNA ESQUERDA (30%) ===== -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="30"
             android:orientation="vertical"
-            android:gravity="center"
-            android:padding="8dp">
+            android:padding="4dp">
 
-            <!-- Status bar -->
+            <!-- L2 (digital): cápsula larga, glow ciano ao pressionar -->
+            <com.phonewheel.ui.controls.VirtualButton
+                android:id="@+id/buttonLT"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:layout_marginBottom="4dp" />
+
+            <!-- L1: cápsula menor, superfície metálica -->
+            <com.phonewheel.ui.controls.VirtualButton
+                android:id="@+id/buttonLB"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="26dp"
+                android:layout_marginBottom="4dp" />
+
+            <!-- Analógico esquerdo (área de toque ampla); L3 como selo na borda inferior direita do aro -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="4dp">
+
+                <FrameLayout
+                    android:layout_width="132dp"
+                    android:layout_height="132dp"
+                    android:layout_gravity="center_horizontal|top">
+
+                    <com.phonewheel.ui.controls.VirtualAnalogStick
+                        android:id="@+id/leftStick"
+                        android:layout_width="124dp"
+                        android:layout_height="124dp"
+                        android:layout_gravity="start|top" />
+
+                    <com.phonewheel.ui.controls.VirtualButton
+                        android:id="@+id/buttonLS"
+                        android:layout_width="48dp"
+                        android:layout_height="28dp"
+                        android:layout_marginStart="82dp"
+                        android:layout_marginTop="92dp"
+                        android:layout_gravity="start|top" />
+                </FrameLayout>
+            </FrameLayout>
+
+            <!-- D-Pad embaixo à esquerda -->
+            <com.phonewheel.ui.controls.VirtualDPad
+                android:id="@+id/dpad"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="4dp" />
+
+        </LinearLayout>
+
+        <!-- ===== COLUNA CENTRAL (40%) ===== -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="40"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:padding="4dp">
+
+            <!-- Faixa escura: SELECT (Back) e START -->
             <LinearLayout
                 android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:background="@drawable/surface_capsule">
+
+                <com.phonewheel.ui.controls.VirtualButton
+                    android:id="@+id/buttonBack"
+                    android:layout_width="76dp"
+                    android:layout_height="48dp" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonSettings"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    app:cornerRadius="24dp"
+                    app:icon="@drawable/ic_settings"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="22dp"
+                    app:iconTint="@color/accent_cyan"
+                    style="@style/Widget.PhoneWheel.Button.Secondary" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <com.phonewheel.ui.controls.VirtualButton
+                    android:id="@+id/buttonStart"
+                    android:layout_width="76dp"
+                    android:layout_height="48dp" />
+            </LinearLayout>
+
+            <!-- Status de conexão (ponto + texto + Wi-Fi) -->
+            <LinearLayout
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
@@ -104,83 +172,42 @@
 
                 <TextView
                     android:id="@+id/textViewConnectionStatus"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:layout_marginStart="6dp"
                     android:text="@string/status_connected"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
+                    android:textAllCaps="true"
+                    android:letterSpacing="0.08"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/textViewGamepadStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="8dp"
                     android:text="@string/gamepad_disconnected"
                     android:textColor="@color/status_connected"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     android:visibility="gone" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/buttonDisconnect"
-                    android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:minWidth="0dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:text="@string/button_disconnect"
-                    android:textSize="12sp"
-                    style="@style/Widget.MaterialComponents.Button.TextButton" />
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/ic_wifi"
+                    app:tint="@color/text_secondary"
+                    android:importantForAccessibility="no" />
             </LinearLayout>
 
-            <!-- Spacer -->
+            <!-- Espaço central livre -->
             <View
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
 
-            <!-- Back + Start row -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center">
-
-                <com.phonewheel.ui.controls.VirtualButton
-                    android:id="@+id/buttonBack"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
-                    android:layout_margin="10dp" />
-
-                <com.phonewheel.ui.controls.VirtualButton
-                    android:id="@+id/buttonStart"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
-                    android:layout_margin="10dp" />
-            </LinearLayout>
-
-            <!-- Settings gear button -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonSettings"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                android:layout_marginTop="8dp"
-                android:text="⚙ Config"
-                android:textSize="13sp"
-                style="@style/Widget.MaterialComponents.Button.TextButton" />
-
-            <!-- Spacer -->
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <!-- Steering panel (hidden by default) -->
+            <!-- Painel do volante (permanece GONE no layout gamepad) -->
             <LinearLayout
                 android:id="@+id/steeringPanel"
                 android:layout_width="match_parent"
@@ -215,109 +242,119 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Wheel mode controls row -->
+            <!-- Rodapé em trapézio: modo volante (Configurações e Desconectar ficam no menu) -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
-
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/switchWheelMode"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/wheel_mode"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/textWheelModeState"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:text="@string/wheel_mode_off"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <!-- Wheel mode action buttons row -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical"
                 android:gravity="center"
-                android:layout_marginTop="4dp">
+                android:background="@drawable/bg_controller_footer"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/buttonRecenter"
+                <LinearLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:minWidth="0dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:text="@string/button_recenter"
-                    android:textSize="12sp"
-                    style="@style/Widget.MaterialComponents.Button.TextButton" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/buttonInvertWheel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:minWidth="0dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:text="Inverter"
-                    android:textSize="12sp"
-                    style="@style/Widget.MaterialComponents.Button.TextButton" />
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchWheelMode"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/wheel_mode"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/textWheelModeState"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:text="@string/wheel_mode_off"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+
+                    <!-- Recentrar: só faz sentido no modo volante (ação fica no layout volante) -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonRecenter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:minWidth="0dp"
+                        android:visibility="gone"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/button_recenter"
+                        android:textSize="12sp"
+                        style="@style/Widget.MaterialComponents.Button.TextButton" />
+                </LinearLayout>
             </LinearLayout>
-
-            <!-- Spacer -->
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
 
         </LinearLayout>
 
-        <!-- ===== RIGHT COLUMN (35%) ===== -->
+        <!-- ===== COLUNA DIREITA (30%) ===== -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="35"
+            android:layout_weight="30"
             android:orientation="vertical"
-            android:gravity="center"
-            android:padding="8dp">
+            android:padding="4dp">
 
-            <!-- RT trigger button -->
+            <!-- R2 (digital): cápsula larga, glow violeta ao pressionar -->
             <com.phonewheel.ui.controls.VirtualButton
                 android:id="@+id/buttonRT"
                 android:layout_width="match_parent"
-                android:layout_height="60dp"
-                android:layout_margin="4dp" />
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:layout_marginBottom="4dp" />
 
-            <!-- RB shoulder button -->
+            <!-- R1: cápsula menor, superfície metálica -->
             <com.phonewheel.ui.controls.VirtualButton
                 android:id="@+id/buttonRB"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_margin="4dp" />
+                android:layout_height="36dp"
+                android:layout_marginStart="26dp"
+                android:layout_marginEnd="6dp"
+                android:layout_marginBottom="4dp" />
 
-            <!-- Spacer -->
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <!-- Action buttons diamond -->
+            <!-- ABXY no topo da região direita: Y topo, X esquerda, B direita, A base -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="4dp"
                 android:orientation="vertical"
                 android:gravity="center">
 
-                <!-- Top row: X, Y -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center">
+
+                    <View
+                        android:layout_width="50dp"
+                        android:layout_height="50dp" />
+
+                    <com.phonewheel.ui.controls.VirtualButton
+                        android:id="@+id/buttonY"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_margin="1dp" />
+
+                    <View
+                        android:layout_width="50dp"
+                        android:layout_height="50dp" />
+                </LinearLayout>
+
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -326,64 +363,70 @@
 
                     <com.phonewheel.ui.controls.VirtualButton
                         android:id="@+id/buttonX"
-                        android:layout_width="68dp"
-                        android:layout_height="68dp"
-                        android:layout_margin="8dp" />
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_margin="1dp" />
+
+                    <View
+                        android:layout_width="50dp"
+                        android:layout_height="50dp" />
 
                     <com.phonewheel.ui.controls.VirtualButton
-                        android:id="@+id/buttonY"
-                        android:layout_width="68dp"
-                        android:layout_height="68dp"
-                        android:layout_margin="8dp" />
+                        android:id="@+id/buttonB"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_margin="1dp" />
                 </LinearLayout>
 
-                <!-- Bottom row: A, B -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center">
 
-                    <com.phonewheel.ui.controls.VirtualButton
-                        android:id="@+id/buttonA"
-                        android:layout_width="68dp"
-                        android:layout_height="68dp"
-                        android:layout_margin="8dp" />
+                    <View
+                        android:layout_width="50dp"
+                        android:layout_height="50dp" />
 
                     <com.phonewheel.ui.controls.VirtualButton
-                        android:id="@+id/buttonB"
-                        android:layout_width="68dp"
-                        android:layout_height="68dp"
-                        android:layout_margin="8dp" />
+                        android:id="@+id/buttonA"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_margin="1dp" />
+
+                    <View
+                        android:layout_width="50dp"
+                        android:layout_height="50dp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Spacer -->
-            <View
-                android:layout_width="0dp"
+            <!-- Analógico direito (área de toque ampla); R3 como selo na borda inferior esquerda do aro -->
+            <FrameLayout
+                android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                android:layout_marginTop="4dp">
 
-            <!-- Right Stick + RS row -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
+                <FrameLayout
+                    android:layout_width="132dp"
+                    android:layout_height="132dp"
+                    android:layout_gravity="center_horizontal|bottom">
 
-                <com.phonewheel.ui.controls.VirtualAnalogStick
-                    android:id="@+id/rightStick"
-                    android:layout_width="160dp"
-                    android:layout_height="160dp"
-                    android:layout_gravity="center"
-                    android:layout_margin="4dp" />
+                    <com.phonewheel.ui.controls.VirtualAnalogStick
+                        android:id="@+id/rightStick"
+                        android:layout_width="124dp"
+                        android:layout_height="124dp"
+                        android:layout_gravity="end|top" />
 
-                <com.phonewheel.ui.controls.VirtualButton
-                    android:id="@+id/buttonRS"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_margin="4dp" />
-            </LinearLayout>
+                    <com.phonewheel.ui.controls.VirtualButton
+                        android:id="@+id/buttonRS"
+                        android:layout_width="48dp"
+                        android:layout_height="28dp"
+                        android:layout_marginStart="2dp"
+                        android:layout_marginTop="92dp"
+                        android:layout_gravity="start|top" />
+                </FrameLayout>
+            </FrameLayout>
 
         </LinearLayout>
 

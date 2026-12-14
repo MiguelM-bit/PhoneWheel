@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Tema escuro do PhoneWheel -->
-    <style name="Theme.PhoneWheel" parent="Theme.MaterialComponents.NoActionBar">
-        <item name="colorPrimary">@color/accent_red</item>
-        <item name="colorPrimaryVariant">@color/accent_red_dark</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/status_connected</item>
-        <item name="colorSecondaryVariant">@color/status_connected</item>
-        <item name="colorOnSecondary">@color/black</item>
-        <item name="colorSurface">@color/surface</item>
-        <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorError">@color/status_disconnected</item>
+<resources xmlns:app="http://schemas.android.com/apk/res-auto">
 
-        <item name="android:windowBackground">@color/background</item>
-        <item name="android:statusBarColor">@color/background</item>
-        <item name="android:navigationBarColor">@color/background</item>
+    <!-- Tema base do PhoneWheel (identidade futurista/automotiva) -->
+    <style name="Theme.PhoneWheel" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/accent_cyan</item>
+        <item name="colorPrimaryVariant">@color/accent_cyan_pressed</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/accent_violet</item>
+        <item name="colorSecondaryVariant">@color/accent_violet_pressed</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSurface">@color/surface_cyan</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorError">@color/state_error</item>
+
+        <item name="android:windowBackground">@color/bg_dark_navy</item>
+        <item name="android:statusBarColor">@color/bg_dark_navy</item>
+        <item name="android:navigationBarColor">@color/bg_dark_navy</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
     </style>
@@ -24,15 +25,76 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
     <!-- Tema para diálogos de confirmação -->
     <style name="Theme.PhoneWheel.Dialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
-        <item name="colorPrimary">@color/accent_red</item>
+        <item name="colorPrimary">@color/accent_cyan</item>
         <item name="colorOnPrimary">@color/white</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
-        <item name="android:background">@color/surface</item>
-        <item name="dialogCornerRadius">12dp</item>
+        <item name="android:background">@drawable/surface_panel</item>
+        <item name="dialogCornerRadius">@dimen/radius_l</item>
     </style>
+
+    <!-- ===================== Botões ===================== -->
+
+    <!-- Ação principal: gradiente cyan -> violeta -->
+    <style name="Widget.PhoneWheel.Button.Primary" parent="Widget.MaterialComponents.Button">
+        <item name="android:background">@drawable/btn_primary_cyan</item>
+        <item name="backgroundTint">@null</item>
+        <item name="cornerRadius">@dimen/radius_m</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:minHeight">@dimen/touch_min</item>
+        <item name="android:paddingStart">@dimen/spacing_l</item>
+        <item name="android:paddingEnd">@dimen/spacing_l</item>
+    </style>
+
+    <!-- Ação destrutiva: contorno vermelho sobre fundo bordô -->
+    <style name="Widget.PhoneWheel.Button.Danger" parent="Widget.MaterialComponents.Button">
+        <item name="android:background">@drawable/btn_danger_outline</item>
+        <item name="backgroundTint">@null</item>
+        <item name="cornerRadius">@dimen/radius_m</item>
+        <item name="android:textColor">@color/state_error</item>
+        <item name="android:minHeight">@dimen/touch_min</item>
+        <item name="android:paddingStart">@dimen/spacing_l</item>
+        <item name="android:paddingEnd">@dimen/spacing_l</item>
+    </style>
+
+    <!-- Ação secundária: superfície metálica -->
+    <style name="Widget.PhoneWheel.Button.Secondary" parent="Widget.MaterialComponents.Button">
+        <item name="android:background">@drawable/btn_secondary</item>
+        <item name="backgroundTint">@null</item>
+        <item name="cornerRadius">@dimen/radius_m</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:minHeight">@dimen/touch_min</item>
+        <item name="android:paddingStart">@dimen/spacing_l</item>
+        <item name="android:paddingEnd">@dimen/spacing_l</item>
+    </style>
+
+    <!-- ===================== Campos e textos ===================== -->
+
+    <!-- Campo de texto em superfície de entrada -->
+    <style name="Widget.PhoneWheel.TextInput" parent="Widget.AppCompat.EditText">
+        <item name="android:background">@drawable/surface_field</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_secondary</item>
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:minHeight">@dimen/touch_min</item>
+        <item name="android:paddingStart">@dimen/spacing_m</item>
+        <item name="android:paddingEnd">@dimen/spacing_m</item>
+    </style>
+
+    <!-- Rótulo auxiliar (parent vazio: evita herança implícita de Widget.PhoneWheel) -->
+    <style name="Widget.PhoneWheel.Label" parent="">
+        <item name="android:textSize">@dimen/text_label</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+
+    <!-- Título de seção -->
+    <style name="Widget.PhoneWheel.Title" parent="">
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
 </resources>

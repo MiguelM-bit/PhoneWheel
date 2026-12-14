@@ -48,6 +48,8 @@ class SettingsManager(context: Context) {
         private const val DEFAULT_WHEEL_SENSITIVITY = 2.0f  // More responsive default
         private const val MIN_WHEEL_SENSITIVITY = 0.5f
         private const val MAX_WHEEL_SENSITIVITY = 3.0f
+        private const val KEY_PLAYSTATION_LABELS = "playstation_labels"
+        private const val DEFAULT_PLAYSTATION_LABELS = true
         private const val DEFAULT_CONFIRM_DISCONNECT = true
     }
     
@@ -101,6 +103,10 @@ class SettingsManager(context: Context) {
         set(value) = prefs.edit()
             .putFloat(KEY_WHEEL_SENSITIVITY, value.coerceIn(MIN_WHEEL_SENSITIVITY, MAX_WHEEL_SENSITIVITY))
             .apply()
+
+    var playStationLabels: Boolean
+        get() = prefs.getBoolean(KEY_PLAYSTATION_LABELS, DEFAULT_PLAYSTATION_LABELS)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYSTATION_LABELS, value).apply()
 
     var confirmDisconnect: Boolean
         get() = prefs.getBoolean(KEY_CONFIRM_DISCONNECT, DEFAULT_CONFIRM_DISCONNECT)

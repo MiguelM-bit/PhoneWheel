@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cartão de servidor descoberto na rede. Preenchido em ConnectionActivity a partir do resultado real da busca. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/spacing_s"
+    android:background="@drawable/surface_card_item"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/touch_min"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/spacing_m"
+    android:paddingEnd="@dimen/spacing_m"
+    android:paddingTop="@dimen/spacing_s"
+    android:paddingBottom="@dimen/spacing_s">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/textServerName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_title"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/textServerSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/server_card_subtitle"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_label" />
+    </LinearLayout>
+
+    <!-- Indicador de sinal (4 barras). Reflete a qualidade do Wi-Fi local. -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="20dp"
+        android:layout_marginStart="@dimen/spacing_s"
+        android:gravity="bottom"
+        android:importantForAccessibility="no"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/signalBar1"
+            android:layout_width="4dp"
+            android:layout_height="6dp"
+            android:layout_marginEnd="2dp"
+            android:background="@color/stroke_metal" />
+
+        <View
+            android:id="@+id/signalBar2"
+            android:layout_width="4dp"
+            android:layout_height="10dp"
+            android:layout_marginEnd="2dp"
+            android:background="@color/stroke_metal" />
+
+        <View
+            android:id="@+id/signalBar3"
+            android:layout_width="4dp"
+            android:layout_height="14dp"
+            android:layout_marginEnd="2dp"
+            android:background="@color/stroke_metal" />
+
+        <View
+            android:id="@+id/signalBar4"
+            android:layout_width="4dp"
+            android:layout_height="18dp"
+            android:background="@color/stroke_metal" />
+    </LinearLayout>
+
+    <!-- Bolinha de disponibilidade (servidor respondeu à busca) -->
+    <View
+        android:id="@+id/viewServerAvailability"
+        android:layout_width="10dp"
+        android:layout_height="10dp"
+        android:layout_marginStart="@dimen/spacing_m"
+        android:background="@drawable/status_dot"
+        android:importantForAccessibility="no" />
+
+    <!-- Ação visual: o cartão inteiro é o alvo de toque -->
+    <TextView
+        android:id="@+id/textServerAction"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/touch_min"
+        android:layout_marginStart="@dimen/spacing_m"
+        android:background="@drawable/btn_secondary"
+        android:clickable="false"
+        android:drawableStart="@drawable/ic_connect"
+        android:drawablePadding="@dimen/spacing_s"
+        android:focusable="false"
+        android:gravity="center_vertical"
+        android:paddingStart="@dimen/spacing_m"
+        android:paddingEnd="@dimen/spacing_m"
+        android:text="@string/server_card_action"
+        android:textColor="@color/text_primary"
+        android:textSize="@dimen/text_body"
+        android:textStyle="bold" />
+</LinearLayout>

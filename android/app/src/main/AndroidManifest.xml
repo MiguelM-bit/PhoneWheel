@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.BODY_SENSORS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Estado do Wi-Fi local e RSSI (indicador de sinal na tela de conexão) -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <application
         android:allowBackup="true"
@@ -15,7 +17,10 @@
 
         <activity
                     android:name=".ui.ConnectionActivity"
-                    android:exported="true">
+                    android:exported="true"
+                    android:screenOrientation="sensorLandscape"
+                    android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+                    android:windowSoftInputMode="adjustResize">
                     <intent-filter>
                         <action android:name="android.intent.action.MAIN" />
                         <category android:name="android.intent.category.LAUNCHER" />

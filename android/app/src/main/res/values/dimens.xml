@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Raios -->
+    <dimen name="radius_s">8dp</dimen>
+    <dimen name="radius_m">14dp</dimen>
+    <dimen name="radius_l">20dp</dimen>
+    <dimen name="radius_pill">999dp</dimen>
+
+    <!-- Bordas -->
+    <dimen name="stroke_thin">1dp</dimen>
+    <dimen name="stroke_metal">1.5dp</dimen>
+
+    <!-- Elevação / sombra -->
+    <dimen name="elevation_s">4dp</dimen>
+    <dimen name="elevation_m">8dp</dimen>
+
+    <!-- Toque -->
+    <dimen name="touch_min">48dp</dimen>
+
+    <!-- Espaçamento -->
+    <dimen name="spacing_xs">4dp</dimen>
+    <dimen name="spacing_s">8dp</dimen>
+    <dimen name="spacing_m">12dp</dimen>
+    <dimen name="spacing_l">16dp</dimen>
+    <dimen name="spacing_xl">24dp</dimen>
+
+    <!-- Tipografia -->
+    <dimen name="text_label">12sp</dimen>
+    <dimen name="text_body">14sp</dimen>
+    <dimen name="text_title">18sp</dimen>
+    <dimen name="text_display">22sp</dimen>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Faixa em trapézio do rodapé central do controle (container de Config/Desconectar
+  e modo volante). Superfície metálica com borda discreta. Vector estático.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="112dp"
+    android:viewportWidth="320"
+    android:viewportHeight="112">
+
+    <path
+        android:fillColor="@color/surface_cyan"
+        android:fillAlpha="0.92"
+        android:strokeColor="@color/stroke_metal"
+        android:strokeAlpha="0.8"
+        android:strokeWidth="1"
+        android:pathData="M0,0 H320 L298,112 H22 Z" />
+
+</vector>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gamepad (estilo outline) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="@color/text_primary"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M19,18 L16,15 H8 L5,18 A3,3 0 0 1 2,15 V13 A4,4 0 0 1 6,9 H18 A4,4 0 0 1 22,13 V15 A3,3 0 0 1 19,18 Z" />
+    <path
+        android:strokeColor="@color/text_primary"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M7,11 V13 M6,12 H8 M15,12 H16 M16,11 V12" />
+</vector>

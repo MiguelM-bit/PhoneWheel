@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fundo técnico do controle: traços de circuito que partem das bordas em direção
+  ao centro, com baixa opacidade. O centro fica livre. Vector estático (sem bitmap),
+  decorativo: não recebe toque nem consome eventos.
+  Viewport 800x400 é escalado para o tamanho da tela (fitXY).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="800dp"
+    android:height="400dp"
+    android:viewportWidth="800"
+    android:viewportHeight="400">
+
+    <!-- Traços ciano (lado esquerdo) -->
+    <path
+        android:pathData="M0,64 H110 L140,94 H214 M0,128 H64 V170 H170 M0,236 H150 L176,262 H236 M0,300 H96 V336 H200 M70,0 V40 H130 M120,400 V360 H180"
+        android:strokeColor="@color/accent_cyan"
+        android:strokeAlpha="0.22"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Traços violeta (lado direito, espelhados) -->
+    <path
+        android:pathData="M800,64 H690 L660,94 H586 M800,128 H736 V170 H630 M800,236 H650 L624,262 H564 M800,300 H704 V336 H600 M730,0 V40 H670 M680,400 V360 H620"
+        android:strokeColor="@color/accent_violet"
+        android:strokeAlpha="0.22"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Nós nas pontas dos traços ciano -->
+    <path
+        android:fillColor="@color/accent_cyan"
+        android:fillAlpha="0.35"
+        android:pathData="M211.5,94 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M167.5,170 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M233.5,262 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M197.5,336 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M127.5,40 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M177.5,360 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+
+    <!-- Nós nas pontas dos traços violeta -->
+    <path
+        android:fillColor="@color/accent_violet"
+        android:fillAlpha="0.35"
+        android:pathData="M583.5,94 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M627.5,170 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M561.5,262 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M597.5,336 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M667.5,40 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M617.5,360 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+
+</vector>

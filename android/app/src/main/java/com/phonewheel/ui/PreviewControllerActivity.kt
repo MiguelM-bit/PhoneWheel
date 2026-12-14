@@ -7,12 +7,15 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updateLayoutParams
 import com.phonewheel.R
 import com.phonewheel.databinding.ActivityControllerBinding
 import com.phonewheel.input.GamepadController
@@ -23,6 +26,8 @@ import com.phonewheel.settings.SettingsManager
 import com.phonewheel.steering.SteeringPipeline
 import com.phonewheel.ui.controls.SettingsOverlayView
 import com.phonewheel.ui.controls.VirtualButton
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Controller Screen em modo prévia offline.
@@ -40,6 +45,12 @@ import com.phonewheel.ui.controls.VirtualButton
  */
 class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callback {
 
+    private companion object {
+        const val VISUAL_WHEEL_MAX_ROTATION_DEG = 450f
+        const val DEFAULT_STEERING_RANGE_DEG = 60f
+        const val BATTERY_FILL_MAX_DP = 13f
+    }
+
     private lateinit var binding: ActivityControllerBinding
     private lateinit var settings: SettingsManager
 
@@ -55,6 +66,20 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
 
     // settings overlay
     private var settingsOverlay: SettingsOverlayView? = null
+
+    // --- Modo Volante: views e estado do cabeçalho/leituras ---
+    private var wheelBackButton: View? = null
+    private var wheelWifiIcon: ImageView? = null
+    private var wheelBatteryFill: View? = null
+    private var wheelAngleText: TextView? = null
+    private var wheelGiroText: TextView? = null
+    private var wheelSensitivityText: TextView? = null
+
+    private var lastAngleShown = Int.MIN_VALUE
+    private var lastGiroShown = Int.MIN_VALUE
+    private var lastWheelValueShown = Int.MIN_VALUE
+
+    private var deviceStatusMonitor: DeviceStatusMonitor? = null
 
     private val gamepadController by lazy {
         GamepadController(this, { binding })
@@ -85,12 +110,18 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
 
         settings = SettingsManager(this)
 
+        deviceStatusMonitor = DeviceStatusMonitor(
+            this,
+            onBatteryChanged = { percent -> renderWheelBattery(percent) },
+            onWifiChanged = { active, _ -> renderWheelWifi(active) }
+        )
+
         // Aplica configurações salvas
         applySavedSettings()
 
         setupControls()
+        applyGamepadButtonShapes()
         setupWheelMode()
-        setupBackButton()
         setupGearButton()
         gamepadController.start()
 
@@ -135,6 +166,7 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
     private fun applyWheelSensitivity() {
         val sensitivityValue = settings.getWheelSensitivityValue()
         steeringPipeline?.setSensitivity(sensitivityValue)
+        updateSensitivityLabel()
     }
 
     // -------------------------------------------------------------------------
@@ -152,24 +184,43 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
         binding.rightStick.axisSender = null
 
         // All buttons — sender null (nenhum pacote UDP)
-        configureButton(binding.buttonA, 0, getString(R.string.button_a))
-        configureButton(binding.buttonB, 1, getString(R.string.button_b))
-        configureButton(binding.buttonX, 2, getString(R.string.button_x))
-        configureButton(binding.buttonY, 3, getString(R.string.button_y))
-        configureButton(binding.buttonLB, 4, getString(R.string.button_lb))
-        configureButton(binding.buttonRB, 5, getString(R.string.button_rb))
+        val playStation = settings.playStationLabels
+        configureButton(binding.buttonA, 0, ControllerButton.A.label(this, playStation))
+        configureButton(binding.buttonB, 1, ControllerButton.B.label(this, playStation))
+        configureButton(binding.buttonX, 2, ControllerButton.X.label(this, playStation))
+        configureButton(binding.buttonY, 3, ControllerButton.Y.label(this, playStation))
+        configureButton(binding.buttonLB, 4, ControllerButton.LB.label(this, playStation))
+        configureButton(binding.buttonRB, 5, ControllerButton.RB.label(this, playStation))
         configureButton(binding.buttonLS, 6, getString(R.string.button_ls))
         configureButton(binding.buttonRS, 7, getString(R.string.button_rs))
         configureButton(binding.buttonBack, 8, getString(R.string.button_back))
         configureButton(binding.buttonStart, 9, getString(R.string.button_start))
-        configureButton(binding.buttonLT, 14, getString(R.string.button_lt))
-        configureButton(binding.buttonRT, 15, getString(R.string.button_rt))
+        configureButton(binding.buttonLT, 14, ControllerButton.LT.label(this, playStation))
+        configureButton(binding.buttonRT, 15, ControllerButton.RT.label(this, playStation))
     }
 
     private fun configureButton(button: VirtualButton, id: Int, label: String) {
         button.buttonId = id
         button.label = label
         button.sender = null  // No network — preview only
+    }
+
+    /**
+     * Formatos visuais do layout gamepad (mesmo critério da [ControllerActivity]):
+     * L2/R2 cápsulas com glow cyan/violet, L1/R1 cápsulas metálicas, Back/Start
+     * retângulos arredondados. Somente visual; senders continuam nulos.
+     */
+    private fun applyGamepadButtonShapes() {
+        binding.buttonLT.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonLT.side = VirtualButton.Side.LEFT
+        binding.buttonRT.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonRT.side = VirtualButton.Side.RIGHT
+        binding.buttonLB.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonRB.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonBack.shape = VirtualButton.Shape.ROUNDED_RECT
+        binding.buttonStart.shape = VirtualButton.Shape.ROUNDED_RECT
+        binding.buttonLS.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonRS.shape = VirtualButton.Shape.CAPSULE
     }
 
     // -------------------------------------------------------------------------
@@ -179,23 +230,99 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
     private fun setupWheelControls() {
         setupControls()
         binding.leftStick.wheelMode = true
+        applyWheelButtonShapes()
+    }
+
+    /**
+     * Formatos visuais do layout volante: L1/R1 e L2/R2 são cápsulas com
+     * iluminação ciano (esquerda) e violeta (direita). L2/R2 continuam
+     * digitais: apenas pressionado/solto.
+     */
+    private fun applyWheelButtonShapes() {
+        binding.buttonLB.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonLB.side = VirtualButton.Side.LEFT
+        binding.buttonLT.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonLT.side = VirtualButton.Side.LEFT
+        binding.buttonRB.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonRB.side = VirtualButton.Side.RIGHT
+        binding.buttonRT.shape = VirtualButton.Shape.CAPSULE
+        binding.buttonRT.side = VirtualButton.Side.RIGHT
+
+        binding.buttonA.shape = VirtualButton.Shape.CIRCLE
+        binding.buttonB.shape = VirtualButton.Shape.CIRCLE
+        binding.buttonX.shape = VirtualButton.Shape.CIRCLE
+        binding.buttonY.shape = VirtualButton.Shape.CIRCLE
+    }
+
+    // -------------------------------------------------------------------------
+    // Modo Volante: cabeçalho e sensores da tela
+    // -------------------------------------------------------------------------
+
+    private fun bindWheelHeader() {
+        val root = binding.root
+        wheelBackButton = root.findViewById<View?>(R.id.buttonWheelBack)?.apply {
+            setOnClickListener { setWheelModeEnabled(false) }
+        }
+        wheelWifiIcon = root.findViewById(R.id.imageWheelWifi)
+        wheelBatteryFill = root.findViewById(R.id.viewWheelBatteryFill)
+        wheelAngleText = root.findViewById(R.id.textWheelAngleValue)
+        wheelGiroText = root.findViewById(R.id.textWheelGiroValue)
+        wheelSensitivityText = root.findViewById(R.id.textWheelSensitivity)
+
+        lastAngleShown = Int.MIN_VALUE
+        lastGiroShown = Int.MIN_VALUE
+        lastWheelValueShown = Int.MIN_VALUE
+
+        syncSteeringRange()
+        updateSensitivityLabel()
+    }
+
+    /** Ajusta os rótulos do eixo à faixa real do SteeringProcessor. */
+    private fun syncSteeringRange() {
+        val range = steeringPipeline?.steeringProcessor?.getAngleRange()
+            ?: (-DEFAULT_STEERING_RANGE_DEG to DEFAULT_STEERING_RANGE_DEG)
+        binding.steeringIndicator.setRange(range.first, range.second)
+    }
+
+    private fun clearWheelHeader() {
+        wheelBackButton = null
+        wheelWifiIcon = null
+        wheelBatteryFill = null
+        wheelAngleText = null
+        wheelGiroText = null
+        wheelSensitivityText = null
+    }
+
+    private fun updateSensitivityLabel() {
+        val text = wheelSensitivityText ?: return
+        val percent = (settings.getWheelSensitivityValue() / 2.0f * 100f).roundToInt()
+        text.text = getString(R.string.wheel_sensitivity_format, percent)
+    }
+
+    private fun renderWheelBattery(percent: Int) {
+        val fill = wheelBatteryFill ?: return
+        val maxPx = BATTERY_FILL_MAX_DP * resources.displayMetrics.density
+        fill.updateLayoutParams<FrameLayout.LayoutParams> {
+            width = (maxPx * percent.coerceIn(0, 100) / 100f).roundToInt()
+        }
+        val colorRes = when {
+            percent >= 50 -> R.color.state_success
+            percent >= 20 -> R.color.state_warning
+            else -> R.color.state_error
+        }
+        fill.setBackgroundColor(ContextCompat.getColor(this, colorRes))
+    }
+
+    private fun renderWheelWifi(active: Boolean) {
+        val icon = wheelWifiIcon ?: return
+        val colorRes = if (active) R.color.accent_cyan else R.color.text_muted
+        icon.imageTintList =
+            android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, colorRes))
     }
 
     private fun setupRecenterButton() {
         binding.buttonRecenter.setOnClickListener {
             recenterWheel()
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // Botão de voltar (substitui o desconectar)
-    // -------------------------------------------------------------------------
-
-    private fun setupBackButton() {
-        binding.buttonDisconnect.text = getString(R.string.button_back_to_connection)
-        binding.buttonDisconnect.isEnabled = true
-        binding.buttonDisconnect.setOnClickListener {
-            finish()
         }
     }
 
@@ -224,6 +351,7 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
             invertRightY = binding.rightStick.invertY
             sensitivityValue = settings.getWheelSensitivityValue()
             confirmDisconnect = settings.confirmDisconnect
+            playStationLabels = settings.playStationLabels
         }
 
         val root = binding.root as? FrameLayout ?: return
@@ -287,6 +415,15 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
         applyWheelSensitivity()
     }
 
+    override fun onDisconnectRequested() {
+        finish()
+    }
+
+    override fun onTogglePlayStationLabels(enabled: Boolean) {
+        settings.playStationLabels = enabled
+        setupControls()
+    }
+
     override fun onToggleConfirmDisconnect(enabled: Boolean) {
         settings.confirmDisconnect = enabled
     }
@@ -332,11 +469,11 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
         binding = ActivityControllerBinding.bind(wheelRoot)
         setContentView(binding.root)
         isWheelLayoutActive = true
+        bindWheelHeader()
 
         applySavedSettings()
         setupWheelControls()
         setupGearButton()
-        setupBackButton()
         setupRecenterButton()
         setupWheelModeSwitch()
         showPreviewIndicator()
@@ -352,11 +489,12 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
         binding = ActivityControllerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         isWheelLayoutActive = false
+        clearWheelHeader()
 
         applySavedSettings()
         setupControls()
+        applyGamepadButtonShapes()
         setupGearButton()
-        setupBackButton()
         setupWheelModeSwitch()
         showPreviewIndicator()
         gamepadController.refresh()
@@ -383,6 +521,7 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
             steeringPipeline = SteeringPipeline()
             // Aplica sensibilidade salva ao pipeline recém-criado
             applyWheelSensitivity()
+            syncSteeringRange()
         }
         val gyro = gyroscopeManager ?: return
         val pipeline = steeringPipeline ?: return
@@ -452,10 +591,38 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
             binding.leftStick.setWheelValue(output)
             // NO axisSender.send() — preview only (no network)
         }
-        binding.steeringWheel.setAngle(output * 450f)
+        binding.steeringWheel.setAngle(output * VISUAL_WHEEL_MAX_ROTATION_DEG)
         binding.steeringIndicator.setValue(output)
-        binding.textWheelValue.text = String.format("%.2f", output)
+
+        val hundredths = (output * 100f).roundToInt()
+        if (hundredths != lastWheelValueShown) {
+            lastWheelValueShown = hundredths
+            binding.textWheelValue.text = String.format(Locale.US, "%.2f", output)
+        }
+        updateWheelReadouts(output)
     }
+
+    private fun updateWheelReadouts(output: Float) {
+        val pipeline = steeringPipeline
+        val range = pipeline?.steeringProcessor?.getAngleRange()?.second
+            ?: DEFAULT_STEERING_RANGE_DEG
+        val rawAngle = pipeline?.getCurrentAngle() ?: (output * range)
+        val shownAngle = (if (wheelInverted) -rawAngle else rawAngle).roundToInt()
+
+        if (shownAngle != lastAngleShown) {
+            lastAngleShown = shownAngle
+            wheelAngleText?.text = formatSigned(shownAngle, "°")
+        }
+
+        val giro = (output * 100f).roundToInt()
+        if (giro != lastGiroShown) {
+            lastGiroShown = giro
+            wheelGiroText?.text = formatSigned(giro, "%")
+        }
+    }
+
+    private fun formatSigned(value: Int, suffix: String): String =
+        if (value > 0) "+$value$suffix" else "$value$suffix"
 
     // -------------------------------------------------------------------------
     // Release — libera todos os controles visuais e o giroscópio
@@ -526,7 +693,13 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        deviceStatusMonitor?.start()
+    }
+
     override fun onStop() {
+        deviceStatusMonitor?.stop()
         super.onStop()
         releaseAllControls()
     }
@@ -539,6 +712,7 @@ class PreviewControllerActivity : AppCompatActivity(), SettingsOverlayView.Callb
     override fun onDestroy() {
         super.onDestroy()
         hideSettingsOverlay()
+        deviceStatusMonitor?.stop()
         gyroscopeManager?.cleanup()
         releaseAllControls()
         gamepadController.stop()

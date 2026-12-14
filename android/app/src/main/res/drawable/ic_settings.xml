@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configurações (estilo outline): engrenagem com dentes radiais e eixo central -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="@color/text_primary"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:pathData="M12,5 A7,7 0 1 1 11.99,5" />
+    <path
+        android:strokeColor="@color/text_primary"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:pathData="M12,9.5 A2.5,2.5 0 1 1 11.99,9.5" />
+    <path
+        android:strokeColor="@color/text_primary"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M12,2.2 V3.6 M12,20.4 V21.8 M2.2,12 H3.6 M20.4,12 H21.8 M4.9,4.9 L5.9,5.9 M18.1,18.1 L19.1,19.1 M4.9,19.1 L5.9,18.1 M18.1,5.9 L19.1,4.9" />
+</vector>

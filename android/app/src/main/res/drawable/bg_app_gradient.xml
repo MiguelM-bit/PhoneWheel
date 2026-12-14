@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fundo do app: gradiente horizontal + brilhos radiais sutis (ciano à esquerda, violeta à direita) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Camada base: gradiente horizontal (esquerda -> direita) -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="@color/bg_deep_teal"
+                android:centerColor="@color/bg_dark_navy"
+                android:endColor="@color/bg_deep_violet" />
+        </shape>
+    </item>
+
+    <!-- Brilho ciano à esquerda -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.0"
+                android:centerY="0.5"
+                android:gradientRadius="60%p"
+                android:startColor="@color/glow_cyan"
+                android:endColor="@android:color/transparent" />
+        </shape>
+    </item>
+
+    <!-- Brilho violeta à direita -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="1.0"
+                android:centerY="0.5"
+                android:gradientRadius="60%p"
+                android:startColor="@color/glow_violet"
+                android:endColor="@android:color/transparent" />
+        </shape>
+    </item>
+</layer-list>

@@ -21,7 +21,7 @@
     <string name="button_preview">Prévia do controle</string>
 
     <!-- Campos -->
-    <string name="hint_ip">IP do computador (ex: 192.168.0.10)</string>
+    <string name="hint_ip">IP do computador</string>
     <string name="hint_port">Porta (padrão: 5005)</string>
 
     <!-- Controller Screen -->
@@ -51,21 +51,73 @@
             <string name="button_b">B</string>
             <string name="button_x">X</string>
             <string name="button_y">Y</string>
-            <string name="button_lb">LB</string>
-            <string name="button_rb">RB</string>
-            <string name="button_ls">LS</string>
-            <string name="button_rs">RS</string>
-            <string name="button_lt">LT</string>
-            <string name="button_rt">RT</string>
+            <string name="button_lb">L1</string>
+            <string name="button_rb">R1</string>
+            <string name="button_ls">L3</string>
+            <string name="button_rs">R3</string>
+            <string name="button_lt">L2</string>
+            <string name="button_rt">R2</string>
+            <string name="button_lb_xbox">LB</string>
+            <string name="button_rb_xbox">RB</string>
+            <string name="button_lt_xbox">LT</string>
+            <string name="button_rt_xbox">RT</string>
+            <string name="button_ps_cross">✕</string>
+            <string name="button_ps_circle">○</string>
+            <string name="button_ps_square">□</string>
+            <string name="button_ps_triangle">△</string>
             <string name="button_back">Back</string>
             <string name="button_start">Start</string>
 
     <!-- Preview mode -->
-    <string name="button_back_to_connection">Voltar</string>
     <string name="status_preview">PRÉVIA</string>
 
     <!-- Wheel mode UI -->
     <string name="wheel_mode_indicator">● VOLANTE</string>
     <string name="button_exit_wheel_mode">Sair do Volante</string>
     <string name="button_recenter_wheel">⊕ Recentar</string>
+
+    <!-- Tela de conexão: cabeçalho e cápsula de status -->
+    <string name="connection_header_title">GAMEPAD / CONNECT</string>
+    <string name="connection_status_label">STATUS:</string>
+    <string name="connection_network_label">REDE LOCAL:</string>
+    <string name="wifi_active">WI-FI ATIVO</string>
+    <string name="wifi_inactive">WI-FI INATIVO</string>
+    <string name="battery_percent_format">%1$d%%</string>
+    <string name="battery_unknown">--%</string>
+
+    <!-- Tela de conexão: painel manual -->
+    <string name="manual_panel_title">CONEXÃO MANUAL</string>
+    <string name="hint_port_short">Porta</string>
+
+    <!-- Tela de conexão: painel de servidores -->
+    <string name="servers_panel_title">SERVIDORES NA REDE</string>
+    <string name="discover_searching">Buscando automaticamente na rede local...</string>
+    <string name="discover_no_servers">Nenhum servidor encontrado</string>
+    <string name="server_address_format">%1$s:%2$d</string>
+    <string name="server_card_subtitle">Servidor encontrado na rede local</string>
+    <string name="server_card_action">Conectar</string>
+
+    <!-- Mensagens de conexão -->
+    <string name="toast_invalid_address">Informe um IP e porta válidos</string>
+    <string name="toast_connected">Conectado com sucesso!</string>
+    <string name="toast_connect_failed">Falha ao conectar: %1$s</string>
+
+    <!-- Modo Volante: cabeçalho -->
+    <string name="wheel_header_title">MODO VOLANTE</string>
+    <string name="wheel_header_subtitle">GIROSCÓPIO ATIVO</string>
+    <string name="wheel_back">VOLTAR</string>
+    <string name="wheel_calibrate">CALIBRAR</string>
+
+    <!-- Modo Volante: indicador e leituras -->
+    <string name="wheel_axis_title">EIXO X (GIROSCÓPIO)</string>
+    <string name="wheel_sensitivity_format">SENSIBILIDADE: %1$d%%</string>
+    <string name="wheel_angle_label">ÂNGULO</string>
+    <string name="wheel_giro_label">GIRO</string>
+    <string name="wheel_footer_hint">Incline o celular para esterçar · Toque e segure os pedais para acelerar/frear</string>
+
+    <!-- Modo Volante: pedais e ombros -->
+    <string name="wheel_caption_downshift">MARCHA -</string>
+    <string name="wheel_caption_brake">FREIO</string>
+    <string name="wheel_caption_upshift">MARCHA +</string>
+    <string name="wheel_caption_throttle">ACELERAR</string>
 </resources>

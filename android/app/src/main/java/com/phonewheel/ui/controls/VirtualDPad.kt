@@ -1,14 +1,23 @@
 package com.phonewheel.ui.controls
 
 import android.content.Context
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import com.phonewheel.R
 import com.phonewheel.network.ButtonSender
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -21,8 +30,16 @@ import kotlin.math.min
  * - Suporte a múltiplos toques simultâneos (um ponteiro por direção);
  * - Evitar eventos duplicados (via [ButtonStateTracker]).
  *
+ * Visual: base circular metálica com bezel, quatro segmentos independentes
+ * elevados (com gap em torno de um hub central), setas desenhadas como
+ * [Path] pré-calculados. O segmento pressionado acende em cyan e afunda
+ * levemente na direção do centro.
+ *
  * Configuração:
  * - [sender]: camada de envio (pode ser `null` para uso sem rede).
+ *
+ * Desempenho: Paints, Paths, RectF e shaders são criados em [onSizeChanged];
+ * [onDraw] não aloca objetos.
  */
 class VirtualDPad @JvmOverloads constructor(
     context: Context,
@@ -32,16 +49,91 @@ class VirtualDPad @JvmOverloads constructor(
 
     var sender: ButtonSender? = null
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val pointerTracker = DPadPointerTracker()
-        private val buttonTracker = ButtonStateTracker()
-        private val externalDirections = mutableSetOf<DPadDirection>()
+    private val density = context.resources.displayMetrics.density
+    private val pointerTracker = DPadPointerTracker()
+    private val buttonTracker = ButtonStateTracker()
+    private val externalDirections = mutableSetOf<DPadDirection>()
 
-    private val baseColor = Color.rgb(35, 35, 35)         // #232323 - darker, cleaner
-    private val activeColor = Color.rgb(229, 57, 53)      // #E53935 - red accent
-    private val borderColor = Color.rgb(60, 60, 60)       // #3C3C3C - subtle border
-    private val activeBorderColor = Color.rgb(255, 82, 82) // #FF5252 - brighter red border for active
-    private val textColor = Color.rgb(224, 224, 224)      // #E0E0E0
+    // --- Cores (de res/values/colors.xml) ---
+    private val colorAccentCyan = ContextCompat.getColor(context, R.color.accent_cyan)
+    private val colorAccentCyanLight = ContextCompat.getColor(context, R.color.accent_cyan_light)
+    private val colorElevated = ContextCompat.getColor(context, R.color.elevated_surface)
+    private val colorSurfaceCyan = ContextCompat.getColor(context, R.color.surface_cyan)
+    private val colorBgNavy = ContextCompat.getColor(context, R.color.bg_dark_navy)
+    private val colorStrokeMetal = ContextCompat.getColor(context, R.color.stroke_metal)
+    private val colorTextSecondary = ContextCompat.getColor(context, R.color.text_secondary)
+    private val colorTextPrimary = ContextCompat.getColor(context, R.color.text_primary)
+
+    // Estado pressionado: cyan misturado às superfícies (derivado uma vez).
+    private val colorArmPressedTop = ColorUtils.blendARGB(colorElevated, colorAccentCyan, 0.45f)
+    private val colorArmPressedBottom = ColorUtils.blendARGB(colorSurfaceCyan, colorAccentCyan, 0.25f)
+    private val colorGlow = ColorUtils.setAlphaComponent(colorAccentCyan, 0xB0)
+    private val colorRingInner = ColorUtils.setAlphaComponent(colorStrokeMetal, 70)
+
+    // --- Dimensões (px) ---
+    private val shadowOffsetPx = 2f * density
+    private val depthPx = 1.5f * density
+    private val rimStrokePx = 1.5f * density
+    private val rimStrokePressedPx = 2.5f * density
+    private val bezelStrokePx = 2f * density
+    private val glowSpreadPx = 3f * density
+    private val hubGapFraction = 0.05f
+    private val hubFraction = 0.20f
+
+    // --- Paints (criados uma vez) ---
+    private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = bezelStrokePx
+        color = colorStrokeMetal
+    }
+    private val innerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * density
+        color = colorRingInner
+    }
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = colorGlow
+        maskFilter = BlurMaskFilter(4f * density, BlurMaskFilter.Blur.NORMAL)
+    }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(110, 0, 0, 0)
+    }
+    private val armPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val armRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = colorTextSecondary
+    }
+    private val hubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val hubRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = rimStrokePx
+        color = colorStrokeMetal
+    }
+
+    // --- Geometria por direção (índice = DPadDirection.ordinal: UP, DOWN, LEFT, RIGHT) ---
+    // Vetor para fora de cada braço (sentido da seta).
+    private val outwardX = floatArrayOf(0f, 0f, -1f, 1f)
+    private val outwardY = floatArrayOf(-1f, 1f, 0f, 0f)
+    private val armRects = Array(4) { RectF() }
+    private val armRimRects = Array(4) { RectF() }
+    private val armGlowRects = Array(4) { RectF() }
+    private val armNormalShaders = arrayOfNulls<Shader>(4)
+    private val armPressedShaders = arrayOfNulls<Shader>(4)
+    private val arrowPaths = Array(4) { Path() }
+    private var armCorner = 0f
+    private var armRimCorner = 0f
+    private var armGlowCorner = 0f
+
+    private var baseShader: Shader? = null
+    private var hubShader: Shader? = null
+    private var baseRadiusPx = 0f
+    private var hubRadiusPx = 0f
+    private var centerX = 0f
+    private var centerY = 0f
 
     /**
      * Direções atualmente pressionadas (para leitura externa, ex.: testes).
@@ -147,112 +239,159 @@ class VirtualDPad @JvmOverloads constructor(
         return true
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        layoutDPad(w, h)
+    }
+
+    /**
+     * Recalcula base, hub, braços, shaders, sombras e setas. Só roda quando o
+     * tamanho muda; [onDraw] apenas usa os valores prontos.
+     */
+    private fun layoutDPad(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val cx = w / 2f
+        val cy = h / 2f
+        centerX = cx
+        centerY = cy
+        val radius = min(w, h) / 2f
+        baseRadiusPx = radius - bezelStrokePx
+        hubRadiusPx = radius * hubFraction
+
+        // Base circular externa (bezel + gradiente radial).
+        baseShader = RadialGradient(
+            cx, cy, baseRadiusPx,
+            intArrayOf(colorSurfaceCyan, colorBgNavy),
+            floatArrayOf(0f, 1f),
+            Shader.TileMode.CLAMP
+        )
+
+        // Hub central metálico (pivô entre os quatro segmentos).
+        hubShader = RadialGradient(
+            cx - hubRadiusPx * 0.3f, cy - hubRadiusPx * 0.3f, hubRadiusPx * 1.4f,
+            intArrayOf(colorElevated, colorSurfaceCyan, colorBgNavy),
+            floatArrayOf(0f, 0.6f, 1f),
+            Shader.TileMode.CLAMP
+        )
+
+        // Braços: começam após o hub + gap e terminam perto da borda.
+        val gap = radius * hubGapFraction
+        val inner = hubRadiusPx + gap
+        val outer = radius * 0.94f
+        val armWidth = radius * 0.42f
+        armCorner = armWidth * 0.28f
+        armRimCorner = (armCorner - rimStrokePx / 2f).coerceAtLeast(0f)
+        armGlowCorner = armCorner + glowSpreadPx
+        val arrowSize = armWidth * 0.24f
+
+        for (i in 0 until 4) {
+            val ox = outwardX[i]
+            val oy = outwardY[i]
+            val x1 = cx + ox * inner
+            val y1 = cy + oy * inner
+            val x2 = cx + ox * outer
+            val y2 = cy + oy * outer
+
+            val rect = armRects[i]
+            if (ox == 0f) {
+                rect.set(cx - armWidth / 2f, min(y1, y2), cx + armWidth / 2f, max(y1, y2))
+            } else {
+                rect.set(min(x1, x2), cy - armWidth / 2f, max(x1, x2), cy + armWidth / 2f)
+            }
+
+            armRimRects[i].set(rect)
+            armRimRects[i].inset(rimStrokePx / 2f, rimStrokePx / 2f)
+            armGlowRects[i].set(rect)
+            armGlowRects[i].inset(-glowSpreadPx, -glowSpreadPx)
+
+            // Gradiente ao longo do eixo do braço: topo (ponta externa) mais iluminado.
+            armNormalShaders[i] = LinearGradient(
+                x2, y2, x1, y1,
+                intArrayOf(colorElevated, colorSurfaceCyan),
+                null,
+                Shader.TileMode.CLAMP
+            )
+            armPressedShaders[i] = LinearGradient(
+                x2, y2, x1, y1,
+                intArrayOf(colorArmPressedTop, colorArmPressedBottom),
+                null,
+                Shader.TileMode.CLAMP
+            )
+
+            // Seta: triângulo apontando para fora, centrado no braço.
+            val mx = cx + ox * (inner + outer) / 2f
+            val my = cy + oy * (inner + outer) / 2f
+            val path = arrowPaths[i]
+            path.reset()
+            val tipX = mx + ox * arrowSize
+            val tipY = my + oy * arrowSize
+            val baseX = mx - ox * arrowSize * 0.6f
+            val baseY = my - oy * arrowSize * 0.6f
+            // Perpendicular ao eixo: (-oy, ox)
+            val perpX = -oy * arrowSize * 0.9f
+            val perpY = ox * arrowSize * 0.9f
+            path.moveTo(tipX, tipY)
+            path.lineTo(baseX + perpX, baseY + perpY)
+            path.lineTo(baseX - perpX, baseY - perpY)
+            path.close()
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (baseRadiusPx <= 0f) return
 
-        val cx = width / 2f
-        val cy = height / 2f
-        val radius = min(width, height) / 2f
-        if (radius <= 0f) return
+        val cx = centerX
+        val cy = centerY
 
-        val armWidth = radius * 0.45f
-        val armLength = radius * 0.95f
-        val cornerRadius = armWidth / 2f
+        // 1) Base circular e anel interno sutil.
+        basePaint.shader = baseShader
+        canvas.drawCircle(cx, cy, baseRadiusPx, basePaint)
+        canvas.drawCircle(cx, cy, baseRadiusPx * 0.90f, innerRingPaint)
+        canvas.drawCircle(cx, cy, baseRadiusPx, bezelPaint)
 
-        // Helper to compute the RectF for a specific direction's arm
-        fun armRect(direction: DPadDirection): RectF = when (direction) {
-            DPadDirection.UP -> RectF(cx - armWidth / 2f, cy - armLength, cx + armWidth / 2f, cy)
-            DPadDirection.DOWN -> RectF(cx - armWidth / 2f, cy, cx + armWidth / 2f, cy + armLength)
-            DPadDirection.LEFT -> RectF(cx - armLength, cy - armWidth / 2f, cx, cy + armWidth / 2f)
-            DPadDirection.RIGHT -> RectF(cx, cy - armWidth / 2f, cx + armLength, cy + armWidth / 2f)
-        }
-
-        fun isPressed(dir: DPadDirection) = isVisuallyPressed(dir)
-
-        // --- Layer 1: Outer glow for active directions (subtle red halo behind arms) ---
-        val glowSize = armWidth * 0.12f
-        paint.style = Paint.Style.FILL
+        // 2) Halo dos braços pressionados.
         for (dir in DPadDirection.entries) {
-            if (isPressed(dir)) {
-                paint.color = Color.argb(50, 229, 57, 53) // subtle transparent red
-                val rect = armRect(dir)
-                canvas.drawRoundRect(
-                    RectF(
-                        rect.left - glowSize, rect.top - glowSize,
-                        rect.right + glowSize, rect.bottom + glowSize
-                    ),
-                    cornerRadius + glowSize, cornerRadius + glowSize, paint
-                )
+            if (isVisuallyPressed(dir)) {
+                val r = armGlowRects[dir.ordinal]
+                canvas.drawRoundRect(r, armGlowCorner, armGlowCorner, glowPaint)
             }
         }
 
-        // --- Layer 2: Base cross fill (horizontal + vertical bars) ---
-        paint.color = baseColor
-        canvas.drawRoundRect(
-            RectF(cx - armLength, cy - armWidth / 2f, cx + armLength, cy + armWidth / 2f),
-            cornerRadius, cornerRadius, paint
-        )
-        canvas.drawRoundRect(
-            RectF(cx - armWidth / 2f, cy - armLength, cx + armWidth / 2f, cy + armLength),
-            cornerRadius, cornerRadius, paint
-        )
+        // 3) Sombras dos quatro segmentos (um translate para todos).
+        canvas.save()
+        canvas.translate(0f, shadowOffsetPx)
+        for (i in 0 until 4) {
+            canvas.drawRoundRect(armRects[i], armCorner, armCorner, shadowPaint)
+        }
+        canvas.restore()
 
-        // --- Layer 3: Active direction fills (higher opacity/saturation) ---
-        paint.color = activeColor
+        // 4) Segmentos independentes: afundam na direção do centro quando pressionados.
         for (dir in DPadDirection.entries) {
-            if (isPressed(dir)) {
-                canvas.drawRoundRect(armRect(dir), cornerRadius, cornerRadius, paint)
-            }
+            val i = dir.ordinal
+            val pressed = isVisuallyPressed(dir)
+            val sink = if (pressed) depthPx else 0f
+
+            canvas.save()
+            // Afundar = mover contra o vetor "para fora".
+            canvas.translate(-outwardX[i] * sink, -outwardY[i] * sink)
+
+            armPaint.shader = if (pressed) armPressedShaders[i] else armNormalShaders[i]
+            canvas.drawRoundRect(armRects[i], armCorner, armCorner, armPaint)
+
+            armRimPaint.strokeWidth = if (pressed) rimStrokePressedPx else rimStrokePx
+            armRimPaint.color = if (pressed) colorAccentCyanLight else colorStrokeMetal
+            canvas.drawRoundRect(armRimRects[i], armRimCorner, armRimCorner, armRimPaint)
+
+            arrowPaint.color = if (pressed) colorTextPrimary else colorTextSecondary
+            canvas.drawPath(arrowPaths[i], arrowPaint)
+            canvas.restore()
         }
 
-        // --- Layer 4: Inner highlight for active directions (subtle lighter shade) ---
-        val highlightInset = armWidth * 0.15f
-        val highlightRadius = maxOf(0f, cornerRadius - highlightInset)
-        paint.color = Color.argb(55, 255, 170, 170) // subtle pinkish-white overlay
-        for (dir in DPadDirection.entries) {
-            if (isPressed(dir)) {
-                val rect = armRect(dir)
-                canvas.drawRoundRect(
-                    RectF(
-                        rect.left + highlightInset, rect.top + highlightInset,
-                        rect.right - highlightInset, rect.bottom - highlightInset
-                    ),
-                    highlightRadius, highlightRadius, paint
-                )
-            }
-        }
-
-        // --- Layer 5: Base border (stroke 2f, subtle borderColor) ---
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        paint.color = borderColor
-        canvas.drawRoundRect(
-            RectF(cx - armLength, cy - armWidth / 2f, cx + armLength, cy + armWidth / 2f),
-            cornerRadius, cornerRadius, paint
-        )
-        canvas.drawRoundRect(
-            RectF(cx - armWidth / 2f, cy - armLength, cx + armWidth / 2f, cy + armLength),
-            cornerRadius, cornerRadius, paint
-        )
-
-        // --- Layer 6: Active arm borders (stroke 3f, brighter activeBorderColor) ---
-        paint.strokeWidth = 3f
-        paint.color = activeBorderColor
-        for (dir in DPadDirection.entries) {
-            if (isPressed(dir)) {
-                canvas.drawRoundRect(armRect(dir), cornerRadius, cornerRadius, paint)
-            }
-        }
-
-        // --- Layer 7: Arrow indicators ---
-        paint.style = Paint.Style.FILL
-        paint.textSize = armWidth * 0.55f
-        paint.textAlign = Paint.Align.CENTER
-        paint.color = textColor
-        val arrowBaseline = cy - (paint.descent() + paint.ascent()) / 2f
-        canvas.drawText("▲", cx, cy - armLength * 0.55f, paint)
-        canvas.drawText("▼", cx, cy + armLength * 0.55f, paint)
-        canvas.drawText("◀", cx - armLength * 0.55f, arrowBaseline, paint)
-        canvas.drawText("▶", cx + armLength * 0.55f, arrowBaseline, paint)
+        // 5) Hub central (cobre a junção e reforça o aspecto de hardware).
+        canvas.drawCircle(cx, cy + shadowOffsetPx, hubRadiusPx, shadowPaint)
+        hubPaint.shader = hubShader
+        canvas.drawCircle(cx, cy, hubRadiusPx, hubPaint)
+        canvas.drawCircle(cx, cy, hubRadiusPx, hubRimPaint)
     }
 }

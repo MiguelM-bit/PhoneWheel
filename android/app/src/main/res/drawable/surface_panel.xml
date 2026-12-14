@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Painel metálico: gradiente vertical (topo -> base) com borda fina -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="@color/surface_cyan"
+        android:endColor="@color/surface_violet" />
+    <corners android:radius="@dimen/radius_l" />
+    <stroke
+        android:width="@dimen/stroke_thin"
+        android:color="@color/stroke_metal" />
+</shape>

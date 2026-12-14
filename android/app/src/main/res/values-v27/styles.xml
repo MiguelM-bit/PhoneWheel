@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+      Variante API 27+: recorte de tela em shortEdges (borda a borda).
+      O atributo não existe antes do 27; por isso fica apenas nesta qualificação.
+    -->
+    <style name="Theme.PhoneWheel.Controller" parent="Theme.PhoneWheel">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+</resources>

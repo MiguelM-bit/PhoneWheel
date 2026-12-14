@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Faixa do cabeçalho: gradiente horizontal cyan -> violeta com linha metálica na base -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="@color/surface_cyan"
+                android:endColor="@color/surface_violet" />
+        </shape>
+    </item>
+    <item
+        android:gravity="bottom"
+        android:height="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/stroke_metal" />
+        </shape>
+    </item>
+</layer-list>
